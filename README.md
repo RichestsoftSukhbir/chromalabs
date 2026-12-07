@@ -1,0 +1,144 @@
+# ChromaLab
+
+A browser photo editor and colour-grading school. Organise and develop photos (RAW included) with a GPU engine, read every edit as a plain-language recipe, and learn from zero through interactive readings, quizzes, guided edits, and assignments on your own photos.
+
+Photo editing, project storage, and learning progress run on your device. Optional Pro billing runs through Stripe and optional accounts use Supabase Auth.
+
+## Run it
+
+Requires Node 20 or newer (tested on Node 24).
+
+```bash
+npm install
+npm run dev -- -p 3456      # http://localhost:3456
+npm run build && npm start
+```
+
+Checks:
+
+```bash
+npm test          # Vitest: engine maths, recipes, XMP, CIEDE2000, analysis, geometry, export, course content
+npm run typecheck
+npm run lint
+npm run icons     # regenerate the Phosphor icon subset after adding icon names
+```
+
+## Studio (`/editor`)
+
+**Library** (`/editor`)
+- Import files or whole folders: JPEG, PNG, WebP, AVIF, TIFF and camera RAW (DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2, PEF and more, decoded with LibRaw in WebAssembly)
+- Grid, Compare (two photos) and Survey (many) views; thumbnail size
+- Star ratings, pick and reject flags, colour labels, keywords, albums; EXIF camera data and GPS link
+- Filter by rating, flag, label, text search; sort by date, capture time, name, rating or sharpness
+- Lightroom-style keys: 0–5 rating, P/X/U flags, 6–9 labels, arrows, Enter to develop, Ctrl A
+- Duplicate finder (perceptual hash), blurry-shot culling (focus score), HDR merge (exposure fusion), slideshow
+- Batch: apply presets, sync or paste settings by group, reset, export to ZIP
+
+**Develop** (`/editor?project=<id>`)
+- Light and colour: profiles (including monochrome), white balance with eyedropper and auto, tone with auto, texture, clarity, dehaze, vibrance, saturation
+- Tone curve: point curves (RGB, R, G, B) and parametric curve with region splits
+- Colour mixer (HSL) and B&W mixer; colour grading with shadows, midtones, highlights and global wheels
+- Detail: sharpening (amount, radius, detail, masking), luminance and colour noise reduction
+- Lens corrections: distortion, vignetting, chromatic aberration, defringe
+- Geometry: auto level, vertical/horizontal perspective, rotate, aspect, scale, offset
+- Effects: vignette (midpoint, roundness, feather, highlights), grain, glow, lens blur, motion blur
+- Calibration: shadow tint and red, green, blue primaries
+- Tools: crop and straighten (aspect presets, rotate, flip), heal/clone/red-eye with dust detection, masks (brush, linear, radial, luminance range, colour range; invert, overlay, up to 8)
+- Scopes: histogram, waveform, RGB parade, vectorscope with skin-tone line
+- Edit Coach checks the current render on-device for light, contrast, and color. Preview each proposed adjustment, apply the ones you want, and undo through History.
+- History, versions, presets with amount, favourites panel, copy and paste settings, filmstrip, split and side-by-side compare, and a desktop focus view
+- Export: JPEG, PNG, WebP, AVIF (when supported), TIFF; resize by edge, size or percentage; output sharpening; watermark; recipe and copyright embedded as XMP
+
+## Academy (`/learn`)
+
+Twelve units in five modules, from exposure and white balance through matching a series and reviewing exports. Browse any unit or follow the suggested order. Each unit:
+1. **Learn**: readings with worked examples and interactive comparisons or simulations
+2. **Quick check**: answer one question at a time, see an explanation, and retry any missed questions
+3. **Practice**: a task in the real editor with only the relevant tools, scored by measuring the render against a reference (CIEDE2000)
+4. **Assignment**: your own photo, checked automatically (clipping, neutral greys, tools used) plus a short self-check
+
+Reading position, missed answers, XP, levels and a daily streak are saved on this device. After a quick check, you can move to the next lesson or continue with the guided edit and assignment. `/practice` has six free exercises with every tool unlocked.
+
+## Photo tools (`/tools`)
+
+Resize or convert to JPEG, PNG, or WebP, inspect exposure and RGB histograms, extract palettes, or inspect XMP presets. Photos are processed locally.
+
+## Plans and optional billing (`/pricing`)
+
+Studio, batch export, the core Academy, and practice challenges are free. Pro is ₹399 monthly or ₹3,990 annually and adds delivery profiles, named export recipes saved on this browser, numbered contact sheets in Library batch export, advanced grading labs at `/labs`, and downloadable native presets. Creator is listed as planned at ₹799 monthly. Creator features, cloud storage, and AI feedback are roadmap items.
+
+To enable Checkout, configure the following on the server. Start with a Stripe sandbox.
+
+| Variable | Value |
+| --- | --- |
+| `CHROMALAB_APP_URL` | Public app origin using HTTPS, or `http://localhost:3456` with a test key |
+| `CHROMALAB_BILLING_SECRET` | Stable signing secret of at least 32 characters |
+| `STRIPE_SECRET_KEY` | Stripe server key |
+| `STRIPE_PRO_INR_MONTHLY_PRICE` | Active recurring INR ₹399 monthly Price ID |
+| `STRIPE_PRO_INR_ANNUAL_PRICE` | Active recurring INR ₹3,990 annual Price ID |
+| `STRIPE_PORTAL_LOGIN_URL` | Hosted Stripe portal login link shown on `/account` for guest billing by email |
+
+The old `STRIPE_PRO_MONTHLY_PRICE` and `STRIPE_PRO_ANNUAL_PRICE` variables still grant access to existing subscribers. New checkout uses only the INR prices. Test India-issued card setup and renewals in a supported Stripe account before enabling live subscriptions.
+
+Enable cancellation, invoices and payment method changes in the [Stripe Customer Portal](https://dashboard.stripe.com/settings/billing/portal). Activate its [hosted email login link](https://docs.stripe.com/customer-management/activate-no-code-customer-portal) and set `STRIPE_PORTAL_LOGIN_URL`. A guest can manage billing from their purchase browser or sign in to Stripe with the email used at checkout. A separate downloadable recovery code restores Studio Pro on another browser. Keep the billing signing secret stable across deployments and store the migration-backed account links with your regular database backups.
+
+### Optional accounts
+
+For a free launch, use [Supabase Free](https://supabase.com/pricing). Set `CHROMALAB_AUTH_METHODS=google,github` for the social providers you have configured, or set it to `google` if only Google is ready. Add `email` when verification and password-reset messages are working. Supabase’s default SMTP is for testing. For public emails, use a custom SMTP service such as [Resend Free](https://resend.com/pricing) with a verified sending domain. For local email testing, the [Supabase CLI and Mailpit](https://supabase.com/docs/guides/auth/testing-auth-flows) capture messages without sending to real addresses.
+
+Copy `.env.example` to `.env.local` in the workspace root and enter your Supabase settings. Use the exact origin you open in the browser, including the port. Restart the dev server after saving the file. The account screen shows a setup message until the origin, URL, and publishable key are present. The official Supabase `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` names are accepted too.
+
+| Variable | Value |
+| --- | --- |
+| `SUPABASE_URL` | HTTPS Supabase project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | Supabase project publishable key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only service-role key, required for linking a Pro purchase |
+
+1. Apply `supabase/migrations/20261207_billing_links.sql` using a migration-enabled Supabase deployment or the project's SQL editor.
+2. Set the Supabase Site URL to your app origin and allow `<app origin>/api/auth/callback` under redirect URLs. Add a separate localhost callback while testing.
+3. Enable Google and GitHub in Supabase. Use the Supabase project callback URL shown in each provider panel when registering your app with that provider. [Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) and [GitHub setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-github).
+4. Keep **Confirm email** enabled. In the **Confirm signup** and **Reset password** email templates, include a visible code such as `<p>Your ChromaLab code is <strong>{{ .Token }}</strong>.</p>`. The ChromaLab forms accept that numeric code. Configure custom SMTP and Auth rate limits before opening signup to the public. [Email templates](https://supabase.com/docs/guides/auth/auth-email-templates) and [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp).
+5. Test both social providers, email verification, resend and password reset. In Stripe sandbox, test guest checkout, email portal access, recovery in another browser, linking a guest purchase, signed-in checkout, cancellation, and loss of premium access after the paid period. For contact sheets, select 2–36 edits in Library and open Export.
+
+### Sponsorships and donations
+
+| Variable | Placement or effect |
+| --- | --- |
+| `CHROMALAB_SPONSOR_NAME` and `CHROMALAB_SPONSOR_URL` | Labeled sponsored placement below the homepage workflow, beneath Practice, and on `/support` |
+| `CHROMALAB_SPONSOR_NOTE` | Optional short sponsor copy |
+| `CHROMALAB_SPONSOR_EMAIL` | Sponsorship inquiry email on `/support` |
+| `CHROMALAB_DONATION_URL` | HTTPS payment or donation link on `/support` |
+
+Sponsor slots use first-party text and an outbound link. Donations run through the configured external page and carry no Pro entitlement. Set the production `CHROMALAB_APP_URL` before building so the public sitemap and robots file use the correct domain.
+
+## Sample photos
+
+`public/samples` holds eleven real camera RAW files from raw.pixls.us (CC0), developed neutrally so they look like a photo before grading. See `/credits` and `src/lib/scenes.ts`.
+
+## Layout
+
+```
+src/
+  app/(site)/          home, learn path, practice, presets, tools, credits
+  app/(studio)/        editor (Library + Develop), learn units, practice and assignment runners
+  lib/engine/          WebGL 2 engine, shaders, curves, geometry, mask rasteriser — no React
+  lib/recipe/          recipe schema v2, history, presets, explanations, XMP/.chroma files
+  lib/color/           sRGB→Lab, CIEDE2000, image statistics
+  lib/analysis.ts      auto tone, auto straighten, dust, sharpness, hashes, exposure fusion
+  lib/raw.ts, exif.ts  LibRaw (WASM) and exifr
+  lib/export.ts        encoders (browser, UTIF), watermark, XMP, ZIP (fflate)
+  lib/storage.ts       IndexedDB catalog and originals
+  store/               Zustand: editor, preferences, presets, progress, albums
+  content/             course units and practice tasks
+  components/          editor, library, learn, site, ui
+scripts/build-icons.mjs  extracts used Phosphor icons from Iconify
+tests/unit/
+```
+
+## Not included
+
+These need AI models, cloud services or hardware access:
+
+- AI masks (subject, sky, people), generative remove/expand/upscale, prompt editing, natural-language search, face recognition, Denoise AI, Super Resolution
+- Cloud sync, public community, marketplace, seller payments
+- Tethered capture, video editing, panorama stitching, book/print/web modules, signed Content Credentials (exports carry an unsigned XMP edit summary)

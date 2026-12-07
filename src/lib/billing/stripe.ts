@@ -1,0 +1,64 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import Stripe from 'stripe';
+import { PRICES, PRO_CURRENCY, type BillingInterval } from './plans';
+
+export const ACCESS_COOKIE = 'chromalab_pro';
+export const CHECKOUT_COOKIE = 'chromalab_checkout';
+
+export function billingConfig() {
+  const key = process.env.STRIPE_SECRET_KEY;
+  const prices = {
+    month: process.env.STRIPE_PRO_INR_MONTHLY_PRICE,
+    year: process.env.STRIPE_PRO_INR_ANNUAL_PRICE,
+  } satisfies Record<BillingInterval, string | undefined>;
+  const entitledPriceIds = [...Object.values(prices), process.env.STRIPE_PRO_MONTHLY_PRICE, process.env.STRIPE_PRO_ANNUAL_PRICE]
+    .filter((id): id is string => !!id);
+  const secret = process.env.CHROMALAB_BILLING_SECRET;
+  const appUrl = process.env.CHROMALAB_APP_URL;
+  if (!key || !entitledPriceIds.length || !secret || secret.length < 32 || !appUrl) return null;
+
+  const url = URL.parse(appUrl);
+  if (!url || (url.protocol !== 'https:' &&
+      (url.protocol !== 'http:' || !key.startsWith('sk_test_') || !['localhost', '127.0.0.1'].includes(url.hostname)))) return null;
+
+  return {
+    origin: url.origin,
+    secure: url.protocol === 'https:',
+    secret,
+    prices,
+    entitledPriceIds,
+    stripe: new Stripe(key, { timeout: 8000, maxNetworkRetries: 1 }),
+  };
+}
+
+export type BillingConfig = NonNullable<ReturnType<typeof billingConfig>>;
+
+export function signAccess(id: string, secret: string, purpose: 'browser' | 'recovery' = 'browser') {
+  return `${id}.${createHmac('sha256', secret).update(`${purpose}:${id}`).digest('hex')}`;
+}
+
+export function accessId(cookie: string | undefined, secret: string, purpose: 'browser' | 'recovery' = 'browser') {
+  if (!cookie || !/^sub_[a-zA-Z0-9]+\.[0-9a-f]{64}$/.test(cookie)) return null;
+  const id = cookie.slice(0, cookie.indexOf('.'));
+  return timingSafeEqual(Buffer.from(cookie), Buffer.from(signAccess(id, secret, purpose))) ? id : null;
+}
+
+export function isPro(subscription: Stripe.Subscription, config: BillingConfig) {
+  return ['active', 'trialing'].includes(subscription.status) &&
+    subscription.items.data.some(({ price }) => config.entitledPriceIds.includes(price.id));
+}
+
+type CheckoutPrice = Pick<Stripe.Price, 'active' | 'currency' | 'unit_amount' | 'billing_scheme'> & {
+  recurring: Pick<NonNullable<Stripe.Price['recurring']>, 'interval' | 'interval_count' | 'usage_type'> | null;
+};
+
+export function isCurrentProPrice(price: CheckoutPrice, interval: BillingInterval) {
+  return price.active && price.currency === PRO_CURRENCY && price.unit_amount === PRICES[interval].rupees * 100 &&
+    price.billing_scheme === 'per_unit' && price.recurring?.interval === interval &&
+    price.recurring.interval_count === 1 && price.recurring.usage_type === 'licensed';
+}
+
+export async function findSubscription(config: BillingConfig, cookie?: string) {
+  const id = accessId(cookie, config.secret);
+  return id ? config.stripe.subscriptions.retrieve(id) : null;
+}

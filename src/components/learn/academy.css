@@ -1,0 +1,49 @@
+.academy { padding-top: 36px; }
+.academy-hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); min-height: 286px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
+.academy-hero-copy { display: grid; justify-items: start; align-content: center; gap: 16px; padding: clamp(24px, 4vw, 44px); }
+.academy-hero-copy .eyebrow { display: flex; align-items: center; gap: 9px; }
+.academy-hero-copy h1 { max-width: 17ch; }
+.academy-hero-copy > p:not(.eyebrow) { color: var(--text-2); max-width: 50ch; font-size: 15px; }
+.academy-hero-photo { position: relative; min-height: 150px; }
+.academy-hero-photo img { object-fit: cover; object-position: center 63%; }
+.academy-hero-photo span { position: absolute; right: 12px; bottom: 12px; padding: 3px 8px; border-radius: 4px; background: rgb(11 12 11 / .82); color: white; font-size: 10px; }
+.academy-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 26px; margin-top: 30px; }
+.academy-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.academy-toolbar h2 { font-size: 21px; font-weight: 500; letter-spacing: -.025em; }
+.academy-toolbar [data-slot="toggle-group"] { background: var(--panel); padding: 3px; border: 1px solid var(--line); }
+.academy-module { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 18px; }
+.academy-module-head { display: grid; grid-template-columns: auto 1fr auto; gap: 13px; align-items: center; padding: 13px 16px; background: var(--panel); }
+.academy-module-index { display: grid; place-items: center; background: var(--control); color: #dce8ac; font-size: 12px; width: 38px; height: 38px; border-radius: 6px; }
+.academy-module-head h3 { font-size: 16px; font-weight: 500; }
+.academy-module-head p { color: var(--text-3); font-size: 12px; line-height: 17px; }
+.academy-unit { display: flex; align-items: center; gap: 12px; min-height: 67px; padding: 10px 16px; border-top: 1px solid var(--line); transition: background-color 150ms; }
+.academy-unit:hover, .academy-unit:focus-visible { background: var(--raised); }
+.academy-unit:focus-visible { outline-offset: -3px; }
+.academy-unit-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; color: var(--accent); }
+.academy-unit-name { flex: 1; min-width: 0; }
+.academy-unit-name strong, .academy-unit-name span { display: block; }
+.academy-unit-name strong { font-size: 14px; font-weight: 500; }
+.academy-unit-name span { color: var(--text-2); font-size: 12px; line-height: 17px; }
+.academy-duration { display: flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--text-3); font-size: 11px; }
+.academy-unit-arrow { color: var(--text-3); flex: none; }
+.academy-aside { position: sticky; top: 85px; display: grid; gap: 14px; }
+.academy-stats { display: flex; gap: 8px; justify-content: space-between; color: var(--text-2); border-top: 1px solid var(--line); padding-top: 12px; }
+.academy-stats span:first-child { display: flex; align-items: center; gap: 6px; }
+.academy-stats svg { color: #e1ad7b; }
+@media (max-width: 1050px) { .academy-grid { grid-template-columns: minmax(0, 1fr) 235px; gap: 16px; } }
+@media (max-width: 830px) { .academy-grid { grid-template-columns: minmax(0, 1fr); } .academy-aside { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .academy { padding-top: 18px; }
+  .academy-hero, .academy-aside { grid-template-columns: 1fr; }
+  .academy-unit, .academy-module-head { gap: 7px; padding-inline: 10px; }
+  .academy-unit-status { display: none; }
+  .academy-duration svg { display: none; }
+}
+.academy-hero, .academy-module, .academy-aside [data-slot=card] { border-radius: 3px; }
+.academy-module-index { border-radius: 2px; color: var(--accent); }
+.academy-unit[aria-current=step] { background: var(--panel); box-shadow: inset 2px 0 var(--accent); }
+.academy-toolbar h2 { scroll-margin-top: 80px; }
+.academy-review li + li { border-top: 1px solid var(--line); }
+.academy-review a, .academy-review a span { display: flex; align-items: center; gap: 6px; }
+.academy-review a { justify-content: space-between; padding: 6px 0; }
+.academy-review a:hover { color: var(--accent); }

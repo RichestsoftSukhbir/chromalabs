@@ -1,0 +1,82 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { PLAN_COMPARISON } from '@/lib/billing/plans';
+import { buttonVariants } from '@/components/ui/button';
+import './pricing.css';
+import { cookies } from 'next/headers';
+import { Suspense } from 'react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { PricingPlans } from '@/components/site/PricingPlans';
+import { resolveSubscription } from '@/lib/billing/account';
+import { ACCESS_COOKIE, billingConfig, isPro } from '@/lib/billing/stripe';
+
+export const metadata: Metadata = { title: 'Plans & pricing', description: 'Compare ChromaLab Free, Pro, and the planned Creator tier. View prices in Indian rupees.' };
+
+const questions = [
+  { question: 'Can I edit RAW and batch export on Free?', answer: 'Yes. The RAW editor, local Library, four photo utilities, full-resolution exports, and manual batch export are included on Free.' },
+  { question: 'What does Pro add today?', answer: 'Pro adds saved export recipes, contact sheets, three downloadable Studio grades, and three advanced grading labs.' },
+  { question: 'When can I buy Creator?', answer: 'Creator is a planned tier for storefronts, analytics, client proofing, collaboration, and expanded storage. It does not have a checkout or release date yet.' },
+  { question: 'Where is my work saved?', answer: 'Photos, edits, and Academy progress are stored on the device you use. Your Pro recovery code restores paid access on another browser.' },
+  { question: 'How do I manage or cancel my subscription?', answer: 'Use Manage subscription in the purchase browser, restore with a recovery code, or open Account and billing to use the Stripe email portal when available. A ChromaLab account is optional.' },
+];
+
+export default function Pricing({ searchParams }: PageProps<'/pricing'>) {
+  return (
+    <div className="site-frame pricing-page">
+      <p className="eyebrow mb-3">Plans</p>
+      <h1 className="section-title">Choose your Studio plan.</h1>
+      <p className="mt-4 max-w-2xl text-base text-fg-2">Develop RAW photos, manage your Library, and export for free. Pro adds reusable delivery settings, contact sheets, and advanced grading labs. Prices are in INR.</p>
+      <Suspense fallback={<PricingPlans />}>
+        <Plans searchParams={searchParams} />
+      </Suspense>
+      <section className="mt-14">
+        <h2 className="mb-4 text-2xl font-medium">Compare the tools</h2>
+        <div className="pricing-table-wrap" role="region" aria-label="Plan comparison" tabIndex={0}>
+          <table className="pricing-table">
+            <thead><tr><th scope="col">Workflow</th><th scope="col">Free</th><th scope="col">Pro</th><th scope="col">Creator · planned</th></tr></thead>
+            <tbody>{PLAN_COMPARISON.map(({ feature, free, pro, creator }) => <tr key={feature}><th scope="row">{feature}</th><td>{free}</td><td>{pro}</td><td>{creator}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </section>
+      <section className="pricing-delivery">
+        <div><h2 className="text-2xl font-medium">Set up common deliveries in one step.</h2><p className="mt-2 text-fg-2">Pro profiles work in single-photo and batch export. Start with a profile or save your own format, sizing, watermark, and metadata settings for repeat work. In Library, select up to 36 edits to export a numbered JPEG contact sheet.</p></div>
+        <ul>
+          <li><strong>Client proof</strong><span>1,600 px JPEG, gentle screen sharpening</span></li>
+          <li><strong>Portfolio web</strong><span>2,560 px WebP, standard screen sharpening</span></li>
+          <li><strong>Print handoff</strong><span>Full-resolution TIFF with sharpening left to the print workflow</span></li>
+        </ul>
+      </section>
+      <section id="creator" className="pricing-delivery pricing-roadmap">
+        <div><p className="eyebrow mb-2">Planned</p><h2 className="text-2xl font-medium">Creator</h2><p className="mt-2 text-fg-2">A workspace for photographers and preset makers who deliver work to clients or sell their looks.</p></div>
+        <ul>
+          <li><strong>Sell your looks</strong><span>List presets in a storefront and track sales and engagement.</span></li>
+          <li><strong>Review work with clients</strong><span>Share proofs, collect feedback, and collaborate on a project.</span></li>
+          <li><strong>Keep projects available across devices</strong><span>Expanded cloud storage is planned for Creator.</span></li>
+        </ul>
+      </section>
+      <section className="mt-14 max-w-2xl">
+        <h2 className="mb-3 text-xl font-medium">Plan questions</h2>
+        <Accordion>
+          {questions.map(({ question, answer }) => <AccordionItem value={question} key={question}><AccordionTrigger className="py-4">{question}</AccordionTrigger><AccordionContent className="text-fg-2">{answer}</AccordionContent></AccordionItem>)}
+        </Accordion>
+      </section>
+      <div className="mt-10 flex flex-wrap gap-2 border-t border-line pt-5"><Link href="/account" className={buttonVariants({ variant: 'outline', className: 'site-cta' })}>Manage billing as a guest</Link><Link href="/editor" className={buttonVariants({ className: 'site-cta' })}>Open Studio free</Link></div>
+    </div>
+  );
+}
+
+async function Plans({ searchParams }: { searchParams: PageProps<'/pricing'>['searchParams'] }) {
+  const query = await searchParams;
+  const config = billingConfig();
+  const cookie = config ? (await cookies()).get(ACCESS_COOKIE)?.value : undefined;
+  const subscription = config ? await resolveSubscription(config, cookie).catch(() => null) : null;
+  const billingMessages = {
+    canceled: 'Checkout was canceled.',
+    unavailable: 'Billing is temporarily unavailable.',
+    'invalid-code': 'That recovery code could not restore an active Pro subscription.',
+  };
+  const message = Object.entries(billingMessages).find(([key]) => key === query.billing)?.[1];
+  return <PricingPlans checkout={{ month: !!config?.prices.month, year: !!config?.prices.year }}
+    canRestore={!!config?.entitledPriceIds.length} subscribed={!!(subscription && config && isPro(subscription, config))}
+    canManage={!!subscription && !['canceled', 'incomplete_expired'].includes(subscription.status)} message={message} />;
+}
