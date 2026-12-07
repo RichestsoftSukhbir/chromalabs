@@ -10,6 +10,7 @@ import { CurveEditor } from './CurveEditor';
 import { ColorWheel } from './ColorWheel';
 import { Scopes } from './Scopes';
 import { EditCoach } from './EditCoach';
+import { SmartGrade } from './SmartGrade';
 import { CropPanel, HealPanel, MaskPanel } from './ToolPanels';
 import { isAllowed, toolAllowed, useEditor, usePrefs, useShownRecipe, type SectionId, type Tool } from '@/store/editor';
 import { CONTROLS, GRADE_ZONES, HSL_BANDS, PROFILES, defaultRecipe, type SliderKey } from '@/lib/recipe/recipe';
@@ -380,6 +381,7 @@ export function DevelopPanel({ guided }: { guided: boolean }) {
         {tool === 'mask' && <MaskPanel />}
         {tool === 'none' && <>
           {!guided && !restricted && <EditCoach />}
+          {!guided && !restricted && <SmartGrade />}
           <Favorites />
           <BasicSection />
           <CurvesSection />

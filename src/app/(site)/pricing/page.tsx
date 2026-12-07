@@ -8,13 +8,13 @@ import { Suspense } from 'react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { PricingPlans } from '@/components/site/PricingPlans';
 import { resolveSubscription } from '@/lib/billing/account';
-import { ACCESS_COOKIE, billingConfig, isPro } from '@/lib/billing/stripe';
+import { ACCESS_COOKIE, billingConfig, billingStatus, isPro } from '@/lib/billing/stripe';
 
 export const metadata: Metadata = { title: 'Plans & pricing', description: 'Compare ChromaLab Free, Pro, and the planned Creator tier. View prices in Indian rupees.' };
 
 const questions = [
   { question: 'Can I edit RAW and batch export on Free?', answer: 'Yes. The RAW editor, local Library, four photo utilities, full-resolution exports, and manual batch export are included on Free.' },
-  { question: 'What does Pro add today?', answer: 'Pro adds saved export recipes, contact sheets, three downloadable Studio grades, and three advanced grading labs.' },
+  { question: 'What does Pro add today?', answer: 'Pro adds Smart Grade, saved export recipes, contact sheets, three downloadable Studio grades, and three advanced grading labs.' },
   { question: 'When can I buy Creator?', answer: 'Creator is a planned tier for storefronts, analytics, client proofing, collaboration, and expanded storage. It does not have a checkout or release date yet.' },
   { question: 'Where is my work saved?', answer: 'Photos, edits, and Academy progress are stored on the device you use. Your Pro recovery code restores paid access on another browser.' },
   { question: 'How do I manage or cancel my subscription?', answer: 'Use Manage subscription in the purchase browser, restore with a recovery code, or open Account and billing to use the Stripe email portal when available. A ChromaLab account is optional.' },
@@ -25,7 +25,7 @@ export default function Pricing({ searchParams }: PageProps<'/pricing'>) {
     <div className="site-frame pricing-page">
       <p className="eyebrow mb-3">Plans</p>
       <h1 className="section-title">Choose your Studio plan.</h1>
-      <p className="mt-4 max-w-2xl text-base text-fg-2">Develop RAW photos, manage your Library, and export for free. Pro adds reusable delivery settings, contact sheets, and advanced grading labs. Prices are in INR.</p>
+      <p className="mt-4 max-w-2xl text-base text-fg-2">Develop RAW photos, manage your Library, and export for free. Pro adds local Smart Grade correction, reusable delivery settings, contact sheets, and advanced grading labs. Prices are in INR.</p>
       <Suspense fallback={<PricingPlans />}>
         <Plans searchParams={searchParams} />
       </Suspense>
@@ -72,11 +72,12 @@ async function Plans({ searchParams }: { searchParams: PageProps<'/pricing'>['se
   const subscription = config ? await resolveSubscription(config, cookie).catch(() => null) : null;
   const billingMessages = {
     canceled: 'Checkout was canceled.',
+    'adfree-activated': 'Your 7-day ad-free pass is active.',
     unavailable: 'Billing is temporarily unavailable.',
     'invalid-code': 'That recovery code could not restore an active Pro subscription.',
   };
   const message = Object.entries(billingMessages).find(([key]) => key === query.billing)?.[1];
-  return <PricingPlans checkout={{ month: !!config?.prices.month, year: !!config?.prices.year }}
+  return <PricingPlans checkout={{ month: !!config?.prices.month, year: !!config?.prices.year }} billingSetup={billingStatus().missing} adFreeCheckout={!!config?.adFreePriceId}
     canRestore={!!config?.entitledPriceIds.length} subscribed={!!(subscription && config && isPro(subscription, config))}
     canManage={!!subscription && !['canceled', 'incomplete_expired'].includes(subscription.status)} message={message} />;
 }

@@ -76,6 +76,7 @@ To enable Checkout, configure the following on the server. Start with a Stripe s
 | `STRIPE_SECRET_KEY` | Stripe server key |
 | `STRIPE_PRO_INR_MONTHLY_PRICE` | Active recurring INR ₹399 monthly Price ID |
 | `STRIPE_PRO_INR_ANNUAL_PRICE` | Active recurring INR ₹3,990 annual Price ID |
+| `STRIPE_AD_FREE_7D_PRICE` | Optional one-time Stripe Price ID for a seven-day public-page ad-free pass |
 | `STRIPE_PORTAL_LOGIN_URL` | Hosted Stripe portal login link shown on `/account` for guest billing by email |
 
 The old `STRIPE_PRO_MONTHLY_PRICE` and `STRIPE_PRO_ANNUAL_PRICE` variables still grant access to existing subscribers. New checkout uses only the INR prices. Test India-issued card setup and renewals in a supported Stripe account before enabling live subscriptions.
@@ -101,6 +102,8 @@ Copy `.env.example` to `.env.local` in the workspace root and enter your Supabas
 5. Test both social providers, email verification, resend and password reset. In Stripe sandbox, test guest checkout, email portal access, recovery in another browser, linking a guest purchase, signed-in checkout, cancellation, and loss of premium access after the paid period. For contact sheets, select 2–36 edits in Library and open Export.
 
 ### Sponsorships and donations
+
+Public sponsorship and advertiser cards appear only on the configured public pages. Active Pro subscriptions and valid ad-free passes suppress those cards. Configure `STRIPE_AD_FREE_7D_PRICE` with a one-time Stripe Price whose product clearly describes the seven-day pass; checkout verifies the paid session and the exact configured Price ID before issuing a signed, seven-day cookie.
 
 | Variable | Placement or effect |
 | --- | --- |

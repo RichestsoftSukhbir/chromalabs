@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Mail } from 'lucide-react';
+import { ArrowRight, GalleryVerticalEnd, Mail, ShieldCheck, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 type Mode = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset' | 'new-password';
@@ -74,8 +74,12 @@ export function AccountForm({ failed, start = 'signin', methods }: {
   }
 
   return (
-    <section className="account-form" aria-label="Account access" aria-busy={busy}>
-      <h2>{entryMode && showEmail ? (mode === 'signup' ? 'Create your account' : 'Sign in to ChromaLab') : actions[mode]}</h2>
+    <section className="account-form account-form-auth" aria-label="Account access" aria-busy={busy}>
+      <div className="account-form-kicker"><span><Sparkles size={14} /> ChromaLab identity</span><span className="mono">LOCAL-FIRST</span></div>
+      <div className="account-form-intro">
+        <div className="account-form-mark"><GalleryVerticalEnd size={22} /></div>
+        <div><h2>{entryMode && showEmail ? (mode === 'signup' ? 'Build your personal darkroom' : 'Welcome back to ChromaLab') : actions[mode]}</h2><p>{mode === 'signup' ? 'Save your Pro access and keep your learning journey connected.' : 'Continue editing, learning, and managing your ChromaLab plan.'}</p></div>
+      </div>
       {entryMode && showEmail && (
         <div className="account-mode-switch" role="group" aria-label="Account action">
           <Button type="button" variant="ghost" aria-pressed={mode === 'signin'} disabled={busy} onClick={() => select('signin')}>Sign in</Button>
@@ -83,8 +87,8 @@ export function AccountForm({ failed, start = 'signin', methods }: {
         </div>
       )}
       {social && <div className="account-providers">
-        {methods.includes('google') && <Button type="button" variant="outline" disabled={busy} onClick={() => void send('oauth', { provider: 'google' })}>Continue with Google</Button>}
-        {methods.includes('github') && <Button type="button" variant="outline" disabled={busy} onClick={() => void send('oauth', { provider: 'github' })}>Continue with GitHub</Button>}
+        {methods.includes('google') && <Button type="button" variant="outline" disabled={busy} onClick={() => void send('oauth', { provider: 'google' })}><span className="provider-icon">G</span>Continue with Google</Button>}
+        {methods.includes('github') && <Button type="button" variant="outline" disabled={busy} onClick={() => void send('oauth', { provider: 'github' })}><span className="provider-icon">⌘</span>Continue with GitHub</Button>}
       </div>}
       {social && showEmail && <p className="account-email-divider">or use email</p>}
       {showEmail && <form onSubmit={submit} noValidate className="app-modal-form">
@@ -117,6 +121,7 @@ export function AccountForm({ failed, start = 'signin', methods }: {
         {mode === 'verify' && <Button type="button" variant="ghost" disabled={busy} onClick={() => void send('resend', { email })}><Mail size={15} />Resend verification email</Button>}
         {mode === 'reset' && <Button type="button" variant="ghost" disabled={busy} onClick={() => void send('forgot', { email })}>Send another reset email</Button>}
       </div>}
+      <div className="account-trust"><ShieldCheck size={15} /><span>Your photos stay on this device. Account data is used for sign-in and billing access only.</span></div>
     </section>
   );
 }

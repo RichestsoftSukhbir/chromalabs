@@ -10,8 +10,10 @@ import { Card } from '@/components/ui/card';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ANNUAL_SAVINGS, CREATOR_FEATURES, CREATOR_MONTHLY_RUPEES, FREE_FEATURES, formatINR, PRICES, PRO_FEATURES, type BillingInterval } from '@/lib/billing/plans';
 
-export function PricingPlans({ checkout, canRestore = false, subscribed = false, canManage = false, message }: {
+export function PricingPlans({ checkout, billingSetup = [], adFreeCheckout = false, canRestore = false, subscribed = false, canManage = false, message }: {
   checkout?: Record<BillingInterval, boolean>;
+  billingSetup?: string[];
+  adFreeCheckout?: boolean;
   canRestore?: boolean;
   subscribed?: boolean;
   canManage?: boolean;
@@ -22,6 +24,7 @@ export function PricingPlans({ checkout, canRestore = false, subscribed = false,
   return (
     <>
       {message && <p role="status" className="my-3 border border-line bg-panel px-4 py-3 text-sm text-fg-2">{message}</p>}
+      {billingSetup.length > 0 && <div role="status" className="my-3 border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-2"><strong className="text-fg">Checkout is not connected yet.</strong> Add the Stripe test credentials and Price IDs to <code>.env.local</code>, then restart the dev server. Missing: {billingSetup.join(', ')}.</div>}
       <div className="pricing-period">
         <ToggleGroup aria-label="Pro billing interval" value={[interval]} onValueChange={(values) => {
           const next = values[0];
@@ -31,6 +34,10 @@ export function PricingPlans({ checkout, canRestore = false, subscribed = false,
           <ToggleGroupItem value="year" className="data-pressed:bg-primary data-pressed:text-primary-foreground">Annual</ToggleGroupItem>
         </ToggleGroup>
         <p>Save {formatINR(ANNUAL_SAVINGS)} with annual Pro.</p>
+      </div>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border border-line bg-panel px-4 py-3 text-sm text-fg-2">
+        <span><strong className="text-fg">Ad-free pass</strong> · remove public-page ads for 7 days without subscribing to Pro.</span>
+        {adFreeCheckout ? <form method="post" action="/api/billing/adfree-checkout"><Button type="submit" variant="outline">Get 7 days ad-free</Button></form> : <span className="pricing-note">Temporarily unavailable</span>}
       </div>
       <div className="pricing-grid">
         <Card className="pricing-plan">

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
+import { Suspense } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { SponsorPlacement } from '@/components/site/SponsorPlacement';
 import { supportConfig } from '@/lib/site-support';
@@ -27,7 +28,7 @@ export default function SupportPage() {
             : <p className="text-sm text-fg-3">Sponsorship inquiries are currently unavailable.</p>}
         </section>
       </div>
-      <SponsorPlacement placement="support" className="mt-8" />
+      <Suspense fallback={null}><SponsorPlacement placement="support" className="mt-8" /></Suspense>
       <section className="mt-9 border-t border-line pt-5" aria-labelledby="placements">
         <h2 id="placements" className="text-lg font-medium">Available placements</h2>
         <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">

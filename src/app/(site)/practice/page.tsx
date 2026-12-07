@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { FeaturedChallenge } from '@/components/learn/FeaturedChallenge';
 import { SponsorPlacement } from '@/components/site/SponsorPlacement';
+import { Suspense } from 'react';
 import { EXERCISES } from '@/content/activities';
 import { ActivityList, ProgressSummary } from '@/components/learn/ActivityList';
 
@@ -22,7 +23,7 @@ export default function PracticePage() {
           </dl>
           <ProgressSummary ids={EXERCISES.map((e) => e.id)} />
         </aside>
-        <div><FeaturedChallenge /><ActivityList ids={EXERCISES.map((e) => e.id)} base="/practice" /><SponsorPlacement placement="practice" className="mt-7" /></div>
+        <div><FeaturedChallenge /><ActivityList ids={EXERCISES.map((e) => e.id)} base="/practice" /><Suspense fallback={null}><SponsorPlacement placement="practice" className="mt-7" /></Suspense></div>
       </div>
     </div>
   );

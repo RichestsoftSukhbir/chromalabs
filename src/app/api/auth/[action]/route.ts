@@ -11,13 +11,16 @@ export async function POST(request: NextRequest, { params }: RouteContext<'/api/
   const { action } = await params;
   const config = authConfig();
   if (!config) return reply({ error: 'Account setup is pending. You can keep editing as a guest.' }, 503);
-  if (request.headers.get('origin') !== config.origin) return reply({ error: 'Open Account and billing from the configured ChromaLab address and try again.' }, 403);
+  const requestOrigin = request.nextUrl.origin;
+  const localDev = process.env.NODE_ENV === 'development' && ['localhost', '127.0.0.1'].includes(request.nextUrl.hostname);
+  const origin = localDev ? requestOrigin : config.origin;
+  if (request.headers.get('origin') !== origin && request.headers.get('origin') !== config.origin) return reply({ error: 'Open Account and billing from the configured ChromaLab address and try again.' }, 403);
   const client = (await authClient(true))!;
-  const callback = `${config.origin}/api/auth/callback`;
+  const callback = `${origin}/api/auth/callback`;
 
   if (action === 'logout') {
     await client.auth.signOut({ scope: 'local' });
-    const response = NextResponse.redirect(new URL('/account', config.origin), { status: 303, headers: privateHeaders });
+    const response = NextResponse.redirect(new URL('/account', origin), { status: 303, headers: privateHeaders });
     response.cookies.delete(ACCESS_COOKIE);
     response.cookies.delete(CHECKOUT_COOKIE);
     return response;
@@ -107,8 +110,9 @@ export async function GET(request: NextRequest, { params }: RouteContext<'/api/a
   if ((await params).action !== 'callback') return new Response(null, { status: 404 });
   const config = authConfig();
   if (!config) return new Response(null, { status: 503 });
+  const origin = process.env.NODE_ENV === 'development' && ['localhost', '127.0.0.1'].includes(request.nextUrl.hostname) ? request.nextUrl.origin : config.origin;
   const code = request.nextUrl.searchParams.get('code');
-  if (!code) return NextResponse.redirect(new URL('/account?auth=failed', config.origin), { headers: privateHeaders });
+  if (!code) return NextResponse.redirect(new URL('/account?auth=failed', origin), { headers: privateHeaders });
   const client = (await authClient(true))!;
   let recovery = false;
   const { data: { subscription } } = client.auth.onAuthStateChange((event) => {
@@ -119,7 +123,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<'/api/a
     const result = await client.auth.exchangeCodeForSession(code, { flowId });
     const path = result.error ? '/account?auth=failed' :
       recovery ? '/account?mode=new-password' : '/account';
-    return NextResponse.redirect(new URL(path, config.origin), { headers: privateHeaders });
+    return NextResponse.redirect(new URL(path, origin), { headers: privateHeaders });
   } finally {
     subscription.unsubscribe();
   }

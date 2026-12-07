@@ -12,7 +12,9 @@ const interTight = localFont({
 
 export const metadata: Metadata = {
   title: { default: 'ChromaLab — learn color, master light', template: '%s · ChromaLab' },
-  description: 'A browser photo editor that teaches color grading. Grade photos, see the recipe behind every edit, and practice with scored exercises. Everything runs on your device.',
+  description: 'ChromaLab is a private browser RAW photo editor, color grading course, and local photo toolkit. Correct exposure, white balance, curves, and color without uploading your photos.',
+  keywords: ['online RAW photo editor', 'browser photo editor', 'free color grading software', 'photo color correction', 'white balance tool', 'Lightroom alternative', 'local photo editor', 'RAW image editor', 'learn color grading'],
+  openGraph: { title: 'ChromaLab — private photo editing in your browser', description: 'Edit RAW photos, learn color grading, and build repeatable photo recipes. Your images stay on your device.', type: 'website' },
   icons: { icon: '/brand/mark-32.png', apple: '/brand/mark-192.png' },
 };
 

@@ -1,8 +1,16 @@
 import { ArrowUpRight } from 'lucide-react';
 import { supportConfig, type Placement } from '@/lib/site-support';
 import { buttonVariants } from '@/components/ui/button';
+import { cookies } from 'next/headers';
+import { ACCESS_COOKIE, AD_FREE_COOKIE, adFreeUntil, billingConfig, isPro } from '@/lib/billing/stripe';
+import { resolveSubscription } from '@/lib/billing/account';
 
-export function SponsorPlacement({ placement, className = '' }: { placement: Placement; className?: string }) {
+export async function SponsorPlacement({ placement, className = '' }: { placement: Placement; className?: string }) {
+  const config = billingConfig();
+  const cookieJar = await cookies();
+  const subscription = config ? await resolveSubscription(config, cookieJar.get(ACCESS_COOKIE)?.value).catch(() => null) : null;
+  const adFree = !!(subscription && isPro(subscription, config!)) || !!(config && adFreeUntil(cookieJar.get(AD_FREE_COOKIE)?.value, config.secret));
+  if (adFree) return null;
   const { sponsor, ad } = supportConfig();
   const campaigns = [
     { label: 'Sponsored', action: 'Visit sponsor', campaign: sponsor },

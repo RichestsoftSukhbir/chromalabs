@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { ArrowDownRight, ChartNoAxesColumn, FileSliders, Palette, Scaling } from 'lucide-react';
 import { PaletteExtractor, XmpInspector } from '@/components/site/Tools';
 import { SponsorPlacement } from '@/components/site/SponsorPlacement';
@@ -31,7 +32,7 @@ export default function ToolsPage() {
               <Tool />
             </section>
           ))}
-          <SponsorPlacement placement="tools" />
+          <Suspense fallback={null}><SponsorPlacement placement="tools" /></Suspense>
         </div>
       </div>
     </div>

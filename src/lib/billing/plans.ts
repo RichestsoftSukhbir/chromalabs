@@ -20,6 +20,7 @@ export const FREE_FEATURES = [
 ];
 
 export const PRO_FEATURES = [
+  'Smart Grade: adaptive local correction and intent-based looks',
   'Delivery profiles and saved export recipes',
   'Numbered contact sheets for up to 36 edits',
   'Three downloadable grades for Studio',
@@ -33,6 +34,7 @@ export const CREATOR_FEATURES = [
 ];
 
 export const PLAN_COMPARISON = [
+  { feature: 'Smart Grade color correction', free: '—', pro: 'Adaptive local analysis and intent looks', creator: 'All Pro tools' },
   { feature: 'Local Library, RAW editor, curves, and masks', free: 'Included', pro: 'Included', creator: 'Included in the planned tier' },
   { feature: 'Full-resolution and batch export', free: 'Manual controls', pro: 'Delivery profiles and saved recipes', creator: 'All Pro export tools' },
   { feature: 'Numbered contact sheets', free: '—', pro: 'Up to 36 edits per sheet', creator: 'All Pro export tools' },
