@@ -46,8 +46,11 @@ async function AccountPanel({ searchParams }: { searchParams: PageProps<'/accoun
 
   return (
     <div className="account-grid">
-      {user ? <section className="account-form">
+      {user && query.mode === 'new-password' && auth?.methods.includes('email')
+        ? <AccountForm start="new-password" methods={auth.methods} />
+        : user ? <section className="account-form">
         <h2>Signed in</h2><p className="break-all text-fg-2">{user.email}</p>
+        {query.auth === 'password-updated' && <p role="status" className="text-sm text-fg-2">Your password has been updated.</p>}
         <p className="text-sm text-fg-3">Photos, edits, and Academy progress stay on this device.</p>
         <form method="post" action="/api/auth/logout"><Button type="submit" variant="outline">Sign out</Button></form>
       </section> : auth?.methods.length ? <AccountForm failed={query.auth === 'failed'} start={query.mode === 'signup' ? 'signup' : 'signin'} methods={auth.methods} />

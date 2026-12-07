@@ -13,6 +13,7 @@ export async function POST(request: NextRequest, { params }: RouteContext<'/api/
   if (!config) return reply({ error: 'Account setup is pending. You can keep editing as a guest.' }, 503);
   if (request.headers.get('origin') !== config.origin) return reply({ error: 'Open Account and billing from the configured ChromaLab address and try again.' }, 403);
   const client = (await authClient(true))!;
+  const callback = `${config.origin}/api/auth/callback`;
 
   if (action === 'logout') {
     await client.auth.signOut({ scope: 'local' });
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest, { params }: RouteContext<'/api/
     if (provider !== 'google' && provider !== 'github') return failed('Choose Google or GitHub.');
     if (!config.methods.includes(provider)) return failed('This sign-in method is unavailable.');
     const { data: oauth, error } = await client.auth.signInWithOAuth({
-      provider, options: { redirectTo: `${config.origin}/api/auth/callback`, skipBrowserRedirect: true },
+      provider, options: { redirectTo: callback, skipBrowserRedirect: true },
     });
     return !error && oauth.url ? reply({ url: oauth.url }) : failed('This provider is unavailable. Try email or another provider.');
   }
@@ -41,28 +42,40 @@ export async function POST(request: NextRequest, { params }: RouteContext<'/api/
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
   const password = typeof data.password === 'string' ? data.password : '';
   const token = typeof data.code === 'string' ? data.code.trim() : '';
-  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return failed('Enter a valid email address.');
   if (password.length > 128) return failed('Use a password of 128 characters or fewer.');
-  if (['signup', 'reset'].includes(action) && password.length < 8) return failed('Use at least eight characters for the password.');
+  if (['signup', 'reset', 'new-password'].includes(action) && password.length < 8) return failed('Use at least eight characters for the password.');
+
+  if (action === 'new-password') {
+    const { data: account } = await client.auth.getUser();
+    if (!account.user?.email_confirmed_at) return reply({ error: 'Open a fresh password reset link or sign in again.' }, 401);
+    const { error } = await client.auth.updateUser({ password });
+    if (error) return failed('Could not change your password. Try a different password or request a new reset email.');
+    await client.auth.signOut({ scope: 'others' });
+    return reply({ url: '/account?auth=password-updated' });
+  }
+
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return failed('Enter a valid email address.');
 
   switch (action) {
     case 'signin': {
       const { data: session, error } = await client.auth.signInWithPassword({ email, password });
-      if (error?.code === 'email_not_confirmed') return reply({ next: 'verify', notice: 'Enter the verification code sent when you signed up.' });
+      if (error?.code === 'email_not_confirmed') return reply({ next: 'verify', notice: 'Open the verification email or enter its code here.' });
       if (error || !session.user?.email_confirmed_at) return failed('Sign-in failed. Check your details or reset your password.');
       return reply({ next: 'account' });
     }
     case 'signup': {
-      const { data: result, error } = await client.auth.signUp({ email, password });
+      const { data: result, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: callback } });
       if (result.session) {
         await client.auth.signOut({ scope: 'local' });
         return failed('Email verification is unavailable. Contact ChromaLab support.');
       }
-      if (error && error.code !== 'user_already_exists') return failed('Could not start signup. Try again later.');
-      return reply({ next: 'verify', notice: 'Check your email for the verification code. Existing members can sign in.' });
+      if (error?.code === 'over_email_send_rate_limit') return reply({ error: 'Too many verification requests. Wait before trying again.' }, 429);
+      if (error && error.code !== 'user_already_exists') return failed('Could not send a verification email. Check the address or try again later.');
+      return reply({ next: 'verify', notice: 'Open the verification link in this browser, or enter the code if your email includes one.' });
     }
     case 'resend': {
-      await client.auth.resend({ type: 'signup', email });
+      const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: callback } });
+      if (error?.code === 'over_email_send_rate_limit') return reply({ error: 'Too many verification requests. Wait before trying again.' }, 429);
       return reply({ next: 'verify', notice: 'If verification is pending, look for a new email.' });
     }
     case 'verify': {
@@ -71,8 +84,8 @@ export async function POST(request: NextRequest, { params }: RouteContext<'/api/
       return !error && result.user?.email_confirmed_at ? reply({ next: 'account' }) : failed('That code is invalid or expired. Request another code.');
     }
     case 'forgot': {
-      await client.auth.resetPasswordForEmail(email);
-      return reply({ next: 'reset', notice: 'If this email has an account, a reset code will arrive shortly.' });
+      await client.auth.resetPasswordForEmail(email, { redirectTo: callback });
+      return reply({ next: 'reset', notice: 'If this email has an account, open the reset link in this browser or enter the code from the email.' });
     }
     case 'reset': {
       if (!/^\d{6,8}$/.test(token)) return failed('Enter the numeric code from your email.');
@@ -84,7 +97,7 @@ export async function POST(request: NextRequest, { params }: RouteContext<'/api/
         return failed('Password update failed. Choose a different password and request another code.');
       }
       await client.auth.signOut({ scope: 'others' });
-      return reply({ next: 'account' });
+      return reply({ url: '/account?auth=password-updated' });
     }
     default: return new Response(null, { status: 404 });
   }
@@ -95,7 +108,15 @@ export async function GET(request: NextRequest, { params }: RouteContext<'/api/a
   const config = authConfig();
   if (!config) return new Response(null, { status: 503 });
   const code = request.nextUrl.searchParams.get('code');
+  if (!code) return NextResponse.redirect(new URL('/account?auth=failed', config.origin), { headers: privateHeaders });
   const client = (await authClient(true))!;
-  const success = code ? !(await client.auth.exchangeCodeForSession(code)).error : false;
-  return NextResponse.redirect(new URL(success ? '/account' : '/account?auth=failed', config.origin), { headers: privateHeaders });
+  let recovery = false;
+  const { data: { subscription } } = client.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') recovery = true;
+  });
+  const result = await client.auth.exchangeCodeForSession(code);
+  subscription.unsubscribe();
+  const path = result.error ? '/account?auth=failed' :
+    recovery ? '/account?mode=new-password' : '/account';
+  return NextResponse.redirect(new URL(path, config.origin), { headers: privateHeaders });
 }
