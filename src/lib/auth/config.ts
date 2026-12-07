@@ -15,7 +15,7 @@ export function supabaseUrl() {
   return readOrigin(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NODE_ENV === 'development');
 }
 
-const supportedMethods = ['google', 'github', 'email'] as const;
+const supportedMethods = ['google', 'email'] as const;
 
 export function authConfig() {
   const url = supabaseUrl();

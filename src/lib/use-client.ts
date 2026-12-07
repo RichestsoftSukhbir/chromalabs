@@ -8,9 +8,10 @@ const noop = () => () => {};
 export const useHydrated = () => useSyncExternalStore(noop, () => true, () => false);
 
 let webgl2: boolean | null = null;
+export const WEBGL2_ATTRIBUTES: WebGLContextAttributes = { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false };
 function hasWebGL2() {
   if (webgl2 === null) {
-    try { webgl2 = !!document.createElement('canvas').getContext('webgl2'); } catch { webgl2 = false; }
+    try { webgl2 = !!document.createElement('canvas').getContext('webgl2', WEBGL2_ATTRIBUTES); } catch { webgl2 = false; }
   }
   return webgl2;
 }

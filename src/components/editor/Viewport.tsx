@@ -7,6 +7,7 @@ import { pickWhiteBalance } from '@/lib/editor-actions';
 import { useWebGL2 } from '@/lib/use-client';
 import { CropOverlay, MaskOverlay, SpotOverlay, type Geo } from './Overlays';
 import { outToSource } from '@/lib/engine/geometry';
+import Link from 'next/link';
 
 const MOBILE = 860;
 
@@ -211,7 +212,8 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
       <main className="stage" ref={stageRef}>
         <div className="empty"><div className="empty-card">
           <h1>This browser cannot run the editor</h1>
-          <p>ChromaLab needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari, and check that hardware acceleration is on.</p>
+          <p>ChromaLab could not start the graphics engine on this device. Android Chrome normally supports WebGL 2, but battery-saving mode, an embedded browser, or blocked hardware acceleration can prevent it from starting.</p>
+          <div className="empty-actions"><button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Retry graphics</button><Link className="btn btn-secondary" href="/tools">Use browser tools</Link></div>
           {error && <p className="muted mono" style={{ fontSize: 12 }}>{error}</p>}
         </div></div>
         <canvas ref={canvasRef} hidden />

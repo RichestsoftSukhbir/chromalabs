@@ -5,14 +5,14 @@ import { Suspense } from 'react';
 import { EXERCISES } from '@/content/activities';
 import { ActivityList, ProgressSummary } from '@/components/learn/ActivityList';
 
-export const metadata: Metadata = { title: 'Practice', description: 'Fix-this-photo and reference-match exercises scored by color difference.' };
+export const metadata: Metadata = { title: 'RAW Photos to Practice Editing – Free Challenges', description: 'Download free RAW photos to practice editing, then fix exposure, white balance, contrast, and color in scored browser challenges.' };
 
 export default function PracticePage() {
   return (
     <div className="mx-auto max-w-[1200px] px-5 pt-12 md:px-8 md:pt-16">
       <div className="grid gap-10 md:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] md:gap-14">
         <aside className="flex flex-col gap-6 md:sticky md:top-24 md:self-start">
-          <h1 className="text-[32px] font-medium leading-[1.15] tracking-[-0.01em]">Practice lab</h1>
+          <h1 className="text-[32px] font-medium leading-[1.15] tracking-[-0.01em]">RAW photos to practice editing</h1>
           <p className="text-[15px] leading-[24px] text-fg-2">
             Every tool is unlocked. Rebuild a grade from a reference, or find what is wrong with a photo and correct it. Scores come from the mean CIEDE2000 difference between your render and the reference.
           </p>

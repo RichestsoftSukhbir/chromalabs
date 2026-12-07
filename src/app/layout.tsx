@@ -11,9 +11,9 @@ const interTight = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: 'ChromaLab — learn color, master light', template: '%s · ChromaLab' },
-  description: 'ChromaLab is a private browser RAW photo editor, color grading course, and local photo toolkit. Correct exposure, white balance, curves, and color without uploading your photos.',
-  keywords: ['online RAW photo editor', 'browser photo editor', 'free color grading software', 'photo color correction', 'white balance tool', 'Lightroom alternative', 'local photo editor', 'RAW image editor', 'learn color grading'],
+  title: { default: 'ChromaLab — free private RAW tools and editing practice', template: '%s · ChromaLab' },
+  description: 'Free private RAW tools and editing practice in your browser. Edit camera files locally, learn color grading, inspect XMP presets, and export without uploading your photos.',
+  keywords: ['free photo editor for RAW files', 'RAW photos to practice editing', 'color grading photos', 'XMP file viewer', 'Lightroom alternative', 'private browser photo editor', 'RAW to JPG converter', 'color palette from image'],
   openGraph: { title: 'ChromaLab — private photo editing in your browser', description: 'Edit RAW photos, learn color grading, and build repeatable photo recipes. Your images stay on your device.', type: 'website' },
   icons: { icon: '/brand/mark-32.png', apple: '/brand/mark-192.png' },
 };

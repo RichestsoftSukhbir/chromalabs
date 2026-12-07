@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Suspense } from 'react';
-import { ArrowRight, ArrowUpRight, BookOpen, ChartNoAxesColumn, Check, Files, FileSliders, Globe2, Palette, Scaling, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, ChartNoAxesColumn, Check, Files, FileSliders, Globe2, LockKeyhole, Palette, Scaling, ShieldCheck, Sparkles, WandSparkles } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { SponsorPlacement } from '@/components/site/SponsorPlacement';
 import { supportConfig } from '@/lib/site-support';
@@ -10,22 +10,22 @@ import { UNITS } from '@/content/course';
 import './home.css';
 
 export const metadata = {
-  title: 'Free online RAW photo editor and color grading course',
-  description: 'Edit RAW and JPEG photos in your browser with local color correction, white balance, curves, masks, scopes, and a practical color grading Academy.',
-  keywords: ['free online RAW photo editor', 'online photo editor no upload', 'photo color correction online', 'learn color grading', 'browser Lightroom alternative'],
+  title: 'Free Photo Editor for RAW Files – Edit in Your Browser',
+  description: 'A free private photo editor for RAW files. Edit camera photos in your browser, practice color grading, inspect exposure, and export without uploading originals.',
+  keywords: ['free photo editor for RAW files', 'private RAW photo editor', 'photo editor in your browser', 'photo color correction online', 'Lightroom alternative'],
 };
 
 const workflow = [
   { title: 'Organize the shoot', text: 'Import a folder of RAW or JPEG files. Rate and flag frames, group them into albums, and compare selected photos side by side.', image: '/samples/street-cyclist.jpg', action: 'Open Library', href: '/editor' },
   { title: 'Develop the frame', text: 'Set exposure and white balance, shape contrast with curves, and target individual colors. Use local masks to keep the rest of the frame intact.', image: '/samples/aerial-lake.jpg', action: 'Develop a sample', href: '/editor?scene=aerial-lake' },
-  { title: 'Deliver the set', text: 'Copy adjustments across a series, export a full-resolution master or a resized copy, and package a batch in one ZIP.', image: '/samples/railway-meadow.jpg', action: 'Resize a photo', href: '/tools#resize' },
+  { title: 'Deliver the set', text: 'Copy adjustments across a series, export a full-resolution master or a resized copy, and package a batch in one ZIP.', image: '/samples/railway-meadow.jpg', action: 'Convert to JPG', href: '/tools/raw-to-jpg' },
 ];
 
 const utilities = [
-  { title: 'Resize & convert', note: 'Make a JPEG, PNG, or WebP copy for delivery.', href: '/tools#resize', icon: Scaling },
+  { title: 'RAW to JPG converter', note: 'Make a private JPG copy for delivery.', href: '/tools/raw-to-jpg', icon: Scaling },
   { title: 'Exposure inspector', note: 'Check clipping and get suggestions for light, contrast, and color.', href: '/tools#exposure', icon: ChartNoAxesColumn },
-  { title: 'Palette extractor', note: 'Pull a reusable set of colors from a reference photo.', href: '/tools#palette', icon: Palette },
-  { title: 'XMP inspector', note: 'Read preset adjustments and import supported settings.', href: '/tools#xmp', icon: FileSliders },
+  { title: 'Color palette from image', note: 'Pull reusable HEX colors from a reference photo.', href: '/tools/color-palette-from-image', icon: Palette },
+  { title: 'XMP file viewer', note: 'Read preset adjustments and import supported settings.', href: '/tools/xmp-viewer', icon: FileSliders },
 ];
 
 export default function Home() {
@@ -94,6 +94,31 @@ export default function Home() {
             { icon: BookOpen, title: 'Learn as you edit', text: 'Follow lessons on exposure, white balance, curves, masks, color mixer, and cinematic grading.' },
             { icon: Check, title: 'Finish with confidence', text: 'Use scopes, clipping checks, export recipes, and clear explanations before you deliver.' },
           ].map(({ icon: Icon, title, text }) => <article key={title} className="home-capability"><Icon size={19} /><h3>{title}</h3><p>{text}</p></article>)}
+        </div>
+      </section>
+
+      <section className="site-frame home-intelligence" aria-labelledby="intelligence-title">
+        <div className="home-intelligence-visual">
+          <Image src="/samples/aerial-lake.jpg" alt="Aerial landscape prepared for local Smart Grade analysis" fill sizes="(max-width: 740px) 100vw, 50vw" />
+          <div className="home-intelligence-overlay"><BrainCircuit size={17} /><span>Local image intelligence</span><b>RAW → balanced grade</b></div>
+        </div>
+        <div className="home-intelligence-copy">
+          <p className="eyebrow"><WandSparkles size={14} /> Smart Grade, without the cloud</p>
+          <h2 id="intelligence-title" className="section-title">An editing brain that explains its choices.</h2>
+          <p>ChromaLab reads the image’s histogram, color balance, highlights, shadows, and scene cues in your browser. It recommends a correction, lets you choose the intent, and keeps every adjustment editable.</p>
+          <div className="home-intelligence-points">
+            <div><BrainCircuit size={18} /><span><strong>Scene-aware recommendations</strong><small>Finds exposure, cast, contrast, and color problems before you touch a slider.</small></span></div>
+            <div><LockKeyhole size={18} /><span><strong>Private processing</strong><small>No image uploads and no token-based AI dependency for the core workflow.</small></span></div>
+          </div>
+          <Link href="/pricing" className={buttonVariants({ className: 'site-cta self-start' })}>Unlock Smart Grade <ArrowRight /></Link>
+        </div>
+      </section>
+
+      <section className="site-frame home-compare" aria-labelledby="compare-title">
+        <div className="home-section-heading"><p className="eyebrow mb-2">Choose your workflow</p><h2 id="compare-title" className="section-title">Free tools to start. Pro intelligence to go further.</h2><p>Build confidence with practice, then upgrade when you want faster corrections and repeatable delivery.</p></div>
+        <div className="home-compare-grid">
+          <article><span className="home-compare-label">Free</span><h3>Learn and make</h3><p>Everything you need to understand light, color, and export.</p><ul><li><Check size={15} />RAW and JPEG editing</li><li><Check size={15} />Practice challenges and Academy</li><li><Check size={15} />Private photo utilities</li></ul><Link href="/editor" className="home-text-link">Start free <ArrowUpRight size={15} /></Link></article>
+          <article className="home-compare-featured"><span className="home-compare-label">Pro</span><h3>Analyze and repeat</h3><p>Turn good edits into a faster, more consistent workflow.</p><ul><li><Sparkles size={15} />Smart Grade recommendations</li><li><Check size={15} />Saved delivery recipes</li><li><Check size={15} />Advanced grading labs</li></ul><Link href="/pricing" className="home-text-link">See Pro <ArrowUpRight size={15} /></Link></article>
         </div>
       </section>
 

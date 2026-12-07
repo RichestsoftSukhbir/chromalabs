@@ -6,7 +6,7 @@ import { Download, ImagePlus } from 'lucide-react';
 import { getEditSuggestions, type EditSuggestion } from '@/lib/edit-suggestions';
 import { defaultRecipe } from '@/lib/recipe/recipe';
 import { ACCEPT_ATTR, decodeFile, download, samplePixels, validateFile } from '@/lib/editor-actions';
-import { defaultExportOptions, encode, exportDims, EXT, MIME } from '@/lib/export';
+import { defaultExportOptions, encode, exportDims, EXT, MIME, type ExportFormat } from '@/lib/export';
 import { loadScene } from '@/lib/scenes';
 import { photoHistogram, type Channel } from '@/lib/color/histogram';
 import { RangeField } from '@/components/ui/RangeField';
@@ -14,10 +14,10 @@ import { FieldSelect } from '@/components/ui/FieldSelect';
 import { DropZone } from './Tools';
 
 type ImageInput = File | 'sample';
-type Format = 'jpeg' | 'png' | 'webp';
+type Format = ExportFormat;
 
 const FORMATS = [
-  { value: 'jpeg', label: 'JPEG' }, { value: 'png', label: 'PNG' }, { value: 'webp', label: 'WebP' },
+  { value: 'jpeg', label: 'JPEG' }, { value: 'png', label: 'PNG' }, { value: 'webp', label: 'WebP' }, { value: 'tiff', label: 'TIFF' },
 ] as const;
 const SIZES = [
   { value: '1280', label: '1,280 px' }, { value: '2048', label: '2,048 px' },
@@ -54,6 +54,10 @@ export function PhotoResizer() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const [avifSupported] = useState(() => {
+    if (typeof document === 'undefined') return false;
+    try { const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1; return canvas.toDataURL('image/avif').startsWith('data:image/avif'); } catch { return false; }
+  });
   const lock = useRef(false);
   const edge = Number(size === 'custom' ? custom : size);
   const validEdge = Number.isInteger(edge) && edge >= 32 && edge <= 8192;
@@ -84,7 +88,7 @@ export function PhotoResizer() {
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(bitmap, 0, 0, ...dims);
       const blob = await encode(canvas, { ...defaultExportOptions(), format, quality, metadata: 'none' }, null);
-      if (blob.type !== MIME[format]) throw new Error('This browser cannot encode that format. Choose JPEG or PNG.');
+      if (blob.type !== MIME[format]) throw new Error(`This browser could not encode ${format.toUpperCase()}. Choose another format.`);
       download(blob, `${photo.name}-${Math.max(...dims)}.${EXT[format]}`);
       setStatus(`Downloaded ${dims[0]} × ${dims[1]} · ${Math.max(1, Math.round(blob.size / 1024))} KB`);
     } catch (error) { setError(error instanceof Error ? error.message : 'The image could not be exported.'); }
@@ -95,10 +99,10 @@ export function PhotoResizer() {
     <div className="photo-tool">
       <PhotoInput busy={busy} onPick={pick} />
       <div className="tool-controls">
-        <div><label htmlFor="resize-format">Format</label><FieldSelect id="resize-format" label="Output format" value={format} options={FORMATS} onChange={setFormat} disabled={busy} /></div>
+        <div><label htmlFor="resize-format">Format</label><FieldSelect id="resize-format" label="Output format" value={format} options={[...FORMATS, ...(avifSupported ? [{ value: 'avif' as const, label: 'AVIF' }] : [])]} onChange={setFormat} disabled={busy} /></div>
         <div><label htmlFor="resize-long">Longest edge</label><FieldSelect id="resize-long" label="Longest edge" value={size} options={SIZES} onChange={setSize} disabled={busy} /></div>
         {size === 'custom' && <label>Pixels<input className="app-text-input" type="text" inputMode="numeric" value={custom} disabled={busy} onChange={(event) => setCustom(event.target.value)} /></label>}
-        {format !== 'png' && <RangeField label="Quality" min={35} max={100} value={quality} disabled={busy} onChange={setQuality} suffix="%" />}
+        {(format === 'jpeg' || format === 'webp' || format === 'avif') && <RangeField label="Quality" min={35} max={100} value={quality} disabled={busy} onChange={setQuality} suffix="%" />}
       </div>
       {photo && <p className="tool-readout">{photo.name} · {photo.width} × {photo.height}{dims && ` → ${dims[0]} × ${dims[1]} px`}</p>}
       {!validEdge && <p className="text-warn text-sm">Enter a whole number from 32 to 8,192.</p>}

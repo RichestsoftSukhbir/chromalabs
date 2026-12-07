@@ -10,6 +10,7 @@ import { accountSubscription, billingLinkConfigured, hostedBillingPortal, resolv
 import { ACCESS_COOKIE, billingConfig, findSubscription, isPro } from '@/lib/billing/stripe';
 import './account.css';
 import { Camera, LockKeyhole, Sparkles } from 'lucide-react';
+import { isRazorpayActive, razorpayConfig, subscriptionFromCookie } from '@/lib/billing/razorpay';
 
 export const metadata: Metadata = { title: 'Account and billing', robots: { index: false } };
 
@@ -27,14 +28,16 @@ async function AccountPanel({ searchParams }: { searchParams: PageProps<'/accoun
   const query = await searchParams;
   const auth = authConfig();
   const config = billingConfig();
+  const razorpay = razorpayConfig();
   const user = await currentUser();
-  const credential = config ? (await cookies()).get(ACCESS_COOKIE)?.value : undefined;
+  const credential = (await cookies()).get(ACCESS_COOKIE)?.value;
   const [linked, subscription, guest] = await Promise.all([
     config && user ? accountSubscription(config, user.id).catch(() => null) : null,
     config ? resolveSubscription(config, credential).catch(() => null) : null,
     config && user ? findSubscription(config, credential).catch(() => null) : null,
   ]);
-  const active = !!(subscription && config && isPro(subscription, config));
+  const razorpaySubscription = razorpay ? await subscriptionFromCookie(credential, razorpay).catch(() => null) : null;
+  const active = razorpay ? isRazorpayActive(razorpaySubscription) : !!(subscription && config && isPro(subscription, config));
   const linkable = !!(user && config && guest && guest.id !== linked?.id && isPro(guest, config) && billingLinkConfigured());
   const hosted = hostedBillingPortal();
   const statuses: Record<string, string> = {
@@ -60,7 +63,7 @@ async function AccountPanel({ searchParams }: { searchParams: PageProps<'/accoun
       <section className="account-form">
         <p className="eyebrow"><LockKeyhole size={14} /> Billing access</p><h2>{active ? 'ChromaLab Pro' : 'Guest billing'}</h2>
         {message && <p role="status" className="text-fg-2">{message}</p>}
-        {active ? <p className="text-fg-2">{linked?.id === subscription?.id ? 'Your Pro subscription is linked to your account.' : 'Pro is available in this browser. Keep a copy of your recovery code.'}</p>
+        {active ? <p className="text-fg-2">{razorpay ? 'Your Razorpay Pro subscription is active in this browser.' : linked?.id === subscription?.id ? 'Your Pro subscription is linked to your account.' : 'Pro is available in this browser. Keep a copy of your recovery code.'}</p>
           : <p className="text-fg-2">{hosted ? "Use the email from checkout in Stripe’s billing portal to view invoices or cancel." : "You can manage billing from the browser you used at checkout."} A recovery code restores Pro access on this browser.</p>}
         {linkable && <form method="post" action="/api/billing/link"><Button type="submit">Link this Pro purchase</Button></form>}
         {subscription && !['canceled', 'incomplete_expired'].includes(subscription.status) && <form method="post" action="/api/billing/portal"><Button type="submit" variant="outline">Manage subscription</Button></form>}

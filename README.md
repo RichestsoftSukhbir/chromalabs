@@ -79,13 +79,15 @@ To enable Checkout, configure the following on the server. Start with a Stripe s
 | `STRIPE_AD_FREE_7D_PRICE` | Optional one-time Stripe Price ID for a seven-day public-page ad-free pass |
 | `STRIPE_PORTAL_LOGIN_URL` | Hosted Stripe portal login link shown on `/account` for guest billing by email |
 
+For India-first checkout, Razorpay is supported through the production webhook at `/api/razorpay/webhook`. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_PRO_MONTHLY_PLAN_ID`, and `RAZORPAY_PRO_ANNUAL_PLAN_ID`, plus the 32-character `CHROMALAB_BILLING_SECRET` used to sign browser Pro access. The Razorpay webhook secret is separate from the Razorpay API secret and from the ChromaLab access secret.
+
 The old `STRIPE_PRO_MONTHLY_PRICE` and `STRIPE_PRO_ANNUAL_PRICE` variables still grant access to existing subscribers. New checkout uses only the INR prices. Test India-issued card setup and renewals in a supported Stripe account before enabling live subscriptions.
 
 Enable cancellation, invoices and payment method changes in the [Stripe Customer Portal](https://dashboard.stripe.com/settings/billing/portal). Activate its [hosted email login link](https://docs.stripe.com/customer-management/activate-no-code-customer-portal) and set `STRIPE_PORTAL_LOGIN_URL`. A guest can manage billing from their purchase browser or sign in to Stripe with the email used at checkout. A separate downloadable recovery code restores Studio Pro on another browser. Keep the billing signing secret stable across deployments and store the migration-backed account links with your regular database backups.
 
 ### Optional accounts
 
-For a free launch, use [Supabase Free](https://supabase.com/pricing). Set `CHROMALAB_AUTH_METHODS=google,github` for the social providers you have configured, or set it to `google` if only Google is ready. Add `email` to show email and password alongside your social providers. Supabase’s default SMTP is for testing. For public emails, use a custom SMTP service such as [Resend Free](https://resend.com/pricing) with a verified sending domain. For local email testing, the [Supabase CLI and Mailpit](https://supabase.com/docs/guides/auth/testing-auth-flows) capture messages without sending to real addresses.
+For a free launch, use [Supabase Free](https://supabase.com/pricing). Set `CHROMALAB_AUTH_METHODS=google,email` to show Google and email/password sign-in. Supabase’s default SMTP is for testing. For public emails, use a custom SMTP service such as [Resend Free](https://resend.com/pricing) with a verified sending domain. For local email testing, the [Supabase CLI and Mailpit](https://supabase.com/docs/guides/auth/testing-auth-flows) capture messages without sending to real addresses.
 
 Copy `.env.example` to `.env.local` in the workspace root and enter your Supabase settings. Use the exact origin you open in the browser, including the port. Restart the dev server after saving the file. The account screen shows a setup message until the origin, URL, and publishable key are present. The official Supabase `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` names are accepted too.
 
@@ -97,7 +99,7 @@ Copy `.env.example` to `.env.local` in the workspace root and enter your Supabas
 
 1. Apply `supabase/migrations/20261207_billing_links.sql` using a migration-enabled Supabase deployment or the project's SQL editor.
 2. Set the Supabase Site URL to your app origin and allow `<app origin>/api/auth/callback` under redirect URLs. Add a separate localhost callback while testing.
-3. Enable Google and GitHub in Supabase. Use the Supabase project callback URL shown in each provider panel when registering your app with that provider. [Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) and [GitHub setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-github).
+3. Enable Google in Supabase. Use the Supabase project callback URL shown in the provider panel when registering your app. [Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
 4. Keep **Confirm email** enabled. The default **Confirm signup** and **Reset password** links work when opened in the browser that requested the email. To also support a typed code, include `<p>Your ChromaLab code is <strong>{{ .Token }}</strong>.</p>`. ChromaLab accepts the numeric code in either flow. Configure custom SMTP and Auth rate limits before opening signup to the public. [Email templates](https://supabase.com/docs/guides/auth/auth-email-templates) and [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp).
 5. Test both social providers, email verification, resend and password reset. In Stripe sandbox, test guest checkout, email portal access, recovery in another browser, linking a guest purchase, signed-in checkout, cancellation, and loss of premium access after the paid period. For contact sheets, select 2–36 edits in Library and open Export.
 

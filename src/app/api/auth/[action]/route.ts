@@ -32,7 +32,7 @@ export async function POST(request: NextRequest, { params }: RouteContext<'/api/
 
   if (action === 'oauth') {
     const provider = data.provider;
-    if (provider !== 'google' && provider !== 'github') return failed('Choose Google or GitHub.');
+    if (provider !== 'google') return failed('Choose Google.');
     if (!config.methods.includes(provider)) return failed('This sign-in method is unavailable.');
     const { data: oauth, error } = await client.auth.signInWithOAuth({
       provider, options: { redirectTo: callback, skipBrowserRedirect: true },

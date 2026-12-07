@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { LockKeyhole } from 'lucide-react';
 import { FieldSelect } from '@/components/ui/FieldSelect';
 import { useEffect, useRef, useState } from 'react';
 import { Engine, type ImageSource } from '@/lib/engine/engine';
 import { loadScene, SCENES } from '@/lib/scenes';
-import { STARTER_PRESETS, type Preset } from '@/lib/recipe/presets';
+import { PREMIUM_PRESETS, STARTER_PRESETS, type Preset } from '@/lib/recipe/presets';
 import { applyPartial, defaultRecipe } from '@/lib/recipe/recipe';
 import { summarize } from '@/lib/recipe/explain';
 import { useLibrary } from '@/store/library';
@@ -22,8 +23,13 @@ export function PresetGallery() {
   const [own, setOwn] = useState<{ image: ImageSource; name: string } | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
+  const [premiumAccess, setPremiumAccess] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const presets: Preset[] = [...STARTER_PRESETS, ...(hydrated ? userPresets : [])];
+  const presets: Preset[] = [...STARTER_PRESETS, ...PREMIUM_PRESETS, ...(hydrated ? userPresets : [])];
+
+  useEffect(() => {
+    fetch('/api/razorpay/access', { cache: 'no-store' }).then((response) => response.json() as Promise<{ active?: boolean }>).then((result) => setPremiumAccess(!!result.active)).catch(() => setPremiumAccess(false));
+  }, []);
 
   useEffect(() => {
     if (!supported) return;
@@ -90,12 +96,12 @@ export function PresetGallery() {
             <div className="flex flex-1 flex-col gap-2 p-4">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="text-[15px] font-medium">{p.name}</h3>
-                <span className="text-[12px] text-fg-3">{p.collection === 'starter' ? 'Starter' : p.collection === 'imported' ? 'Imported' : 'Yours'}</span>
+                <span className="flex items-center gap-1 text-[12px] text-fg-3">{p.collection === 'starter' ? 'Starter' : p.collection === 'premium' ? <><LockKeyhole size={12} /> Pro</> : p.collection === 'imported' ? 'Imported' : 'Yours'}</span>
               </div>
               <p className="text-[13px] leading-[20px] text-fg-2">{p.note}</p>
               <p className="mono text-[11px] leading-[16px] text-fg-3">{summarize(applyPartial(defaultRecipe(), p.recipe), 3)}</p>
               <div className="mt-auto pt-2">
-                <Link className="btn btn-secondary btn-sm" href={`/editor?scene=${sourceId === 'own' ? SCENES[0].id : sourceId}&preset=${p.id}`}>Open in studio</Link>
+                {p.collection === 'premium' && !premiumAccess ? <Link className="btn btn-secondary btn-sm" href="/pricing">Unlock Pro presets</Link> : <Link className="btn btn-secondary btn-sm" href={`/editor?scene=${sourceId === 'own' ? SCENES[0].id : sourceId}&preset=${p.id}`}>Open in studio</Link>}
               </div>
             </div>
           </li>
