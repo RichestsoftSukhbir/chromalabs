@@ -1,8 +1,8 @@
 import type { MetadataRoute } from 'next';
-import { appOrigin } from '@/lib/auth/config';
+import { publicOrigin } from '@/lib/auth/config';
 
 export default function robots(): MetadataRoute.Robots {
-  const origin = appOrigin() ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://chromalabs.vercel.app');
+  const origin = publicOrigin();
 
   return {
     rules: { userAgent: '*', allow: '/', disallow: ['/api/', '/account', '/projects'] },

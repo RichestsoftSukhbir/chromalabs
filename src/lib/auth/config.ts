@@ -11,6 +11,14 @@ export function appOrigin() {
   return readOrigin(process.env.CHROMALAB_APP_URL);
 }
 
+export function publicOrigin() {
+  const configured = appOrigin();
+  if (process.env.NODE_ENV !== 'production' && configured) return configured;
+  if (configured?.startsWith('https://')) return configured;
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return vercel ? `https://${vercel}` : 'https://chromalabs.vercel.app';
+}
+
 export function supabaseUrl() {
   return readOrigin(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NODE_ENV === 'development');
 }

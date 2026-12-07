@@ -1,10 +1,10 @@
 import type { MetadataRoute } from 'next';
 import { EXERCISES } from '@/content/activities';
 import { UNITS } from '@/content/course';
-import { appOrigin } from '@/lib/auth/config';
+import { publicOrigin } from '@/lib/auth/config';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const origin = appOrigin() ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://chromalabs.vercel.app');
+  const origin = publicOrigin();
 
   const paths = [
     '/', '/learn', '/practice', '/presets', '/tools', '/tools/raw-to-jpg', '/tools/xmp-viewer', '/tools/color-palette-from-image', '/lightroom-alternative', '/pricing', '/labs', '/support', '/terms', '/privacy',
