@@ -11,5 +11,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...UNITS.map(({ id }) => `/learn/${id}`),
     ...EXERCISES.map(({ id }) => `/practice/${id}`),
   ];
-  return paths.map((path) => ({ url: new URL(path, origin).href }));
+  return paths.map((path) => ({
+    url: new URL(path, origin).href,
+    lastModified: new Date(),
+    changeFrequency: path === '/' ? 'weekly' as const : 'monthly' as const,
+    priority: path === '/' ? 1 : path.startsWith('/tools/') || path === '/practice' ? 0.9 : 0.7,
+  }));
 }
