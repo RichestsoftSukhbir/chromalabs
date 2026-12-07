@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title: 'ChromaLab — private RAW editing and color practice', description: 'Free browser-based RAW tools, color grading lessons, and editing practice.', images: ['/opengraph-image'] },
   robots: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
   verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
-  icons: { icon: '/brand/mark-32.png', apple: '/brand/mark-192.png' },
+  icons: { icon: '/icon.svg', shortcut: '/icon.svg', apple: '/brand/mark-192.png' },
 };
 
 export const viewport: Viewport = {
