@@ -61,7 +61,7 @@ Reading position, missed answers, XP, levels and a daily streak are saved on thi
 
 ## Photo tools (`/tools`)
 
-Resize or convert to JPEG, PNG, or WebP, inspect exposure and RGB histograms, extract palettes, or inspect XMP presets. Photos are processed locally.
+Resize or convert to JPEG, PNG, or WebP, inspect exposure and RGB histograms, extract palettes, or inspect XMP presets. Photos are processed locally. Exposure Inspector also offers editing suggestions and links to the relevant Academy lesson.
 
 ## Plans and optional billing (`/pricing`)
 
@@ -106,10 +106,18 @@ Copy `.env.example` to `.env.local` in the workspace root and enter your Supabas
 | --- | --- |
 | `CHROMALAB_SPONSOR_NAME` and `CHROMALAB_SPONSOR_URL` | Labeled sponsored placement below the homepage workflow, beneath Practice, and on `/support` |
 | `CHROMALAB_SPONSOR_NOTE` | Optional short sponsor copy |
+| `CHROMALAB_SPONSOR_PLACEMENTS` | Comma-separated destinations. Defaults to `home,practice,support` |
+| `CHROMALAB_AD_NAME` and `CHROMALAB_AD_URL` | Labeled direct-ad card. Defaults to the bottom of Tools |
+| `CHROMALAB_AD_NOTE` | Optional short advertiser copy |
+| `CHROMALAB_AD_PLACEMENTS` | Comma-separated destinations. Defaults to `tools` |
 | `CHROMALAB_SPONSOR_EMAIL` | Sponsorship inquiry email on `/support` |
 | `CHROMALAB_DONATION_URL` | HTTPS payment or donation link on `/support` |
 
-Sponsor slots use first-party text and an outbound link. Donations run through the configured external page and carry no Pro entitlement. Set the production `CHROMALAB_APP_URL` before building so the public sitemap and robots file use the correct domain.
+The available placement names are `home`, `practice`, `tools`, and `support`. Cards use first-party text and an outbound link. Blank names or invalid URLs hide their cards. The Studio, checkout, and export views have no placements. Set these values in your deployment and rebuild the static pages.
+
+- For one-time project support, create a hosted page such as [Buy Me a Coffee](https://buymeacoffee.com/) and confirm payouts for your account before publishing its HTTPS link as `CHROMALAB_DONATION_URL`. Suggested page name is **Support ChromaLab**. A contribution carries no Pro entitlement.
+- For a direct sponsor or advertiser, point them to `/support` for the placement list. Set `CHROMALAB_SPONSOR_EMAIL` to an inbox you want publicly visible, then enter the approved campaign name, URL, and copy. For a future ad network, [AdSense reviews the site](https://support.google.com/adsense/answer/12131223) before it can serve ads. The current cards display direct campaigns.
+- Set the production `CHROMALAB_APP_URL` before building so the sitemap and robots file use the correct domain.
 
 ## Sample photos
 

@@ -22,7 +22,7 @@ export default function PracticePage() {
           </dl>
           <ProgressSummary ids={EXERCISES.map((e) => e.id)} />
         </aside>
-        <div><FeaturedChallenge /><ActivityList ids={EXERCISES.map((e) => e.id)} base="/practice" /><SponsorPlacement className="mt-7" /></div>
+        <div><FeaturedChallenge /><ActivityList ids={EXERCISES.map((e) => e.id)} base="/practice" /><SponsorPlacement placement="practice" className="mt-7" /></div>
       </div>
     </div>
   );

@@ -28,3 +28,10 @@
 @media (max-width: 740px) { .tools-layout { grid-template-columns: 1fr; gap: 16px; } .tools-nav { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); } .tools-nav a { border-top: 0 !important; } }
 
 .tool-controls .app-text-input { display: block; min-height: 32px; }
+
+.photo-review { border-top: 1px solid var(--line); padding-top: 12px; }
+.photo-review h3 { font-weight: 600; margin-bottom: 8px; }
+.photo-review ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 8px; }
+.photo-review li { border: 1px solid var(--line); padding: 11px; background: var(--panel); }
+.photo-review p { color: var(--text-2); font-size: 13px; line-height: 1.5; margin-block: 4px; }
+.photo-review a { color: var(--accent); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }

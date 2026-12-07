@@ -1,7 +1,10 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import Link from 'next/link';
 import { Download, ImagePlus } from 'lucide-react';
+import { getEditSuggestions, type EditSuggestion } from '@/lib/edit-suggestions';
+import { defaultRecipe } from '@/lib/recipe/recipe';
 import { ACCEPT_ATTR, decodeFile, download, samplePixels, validateFile } from '@/lib/editor-actions';
 import { defaultExportOptions, encode, exportDims, EXT, MIME } from '@/lib/export';
 import { loadScene } from '@/lib/scenes';
@@ -106,8 +109,16 @@ export function PhotoResizer() {
   );
 }
 
+const SUGGESTION_LESSONS: Partial<Record<EditSuggestion['key'], string>> = {
+  exposure: 'exposure',
+  highlights: 'highlights-shadows',
+  shadows: 'highlights-shadows',
+  contrast: 'tone-curve',
+  saturation: 'neutral-colour',
+};
+
 export function ExposureInspector() {
-  const [result, setResult] = useState<{ name: string; chart: ReturnType<typeof photoHistogram> } | null>(null);
+  const [result, setResult] = useState<{ name: string; chart: ReturnType<typeof photoHistogram>; suggestions: EditSuggestion[] } | null>(null);
   const [channel, setChannel] = useState<Channel>('luma');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -119,9 +130,10 @@ export function ExposureInspector() {
     try {
       const photo = await readPhoto(input);
       bitmap = photo.bitmap;
-      const chart = photoHistogram(samplePixels(bitmap, 640).data);
+      const sample = samplePixels(bitmap, 640);
+      const chart = photoHistogram(sample.data);
       if (!chart.pixels) throw new Error('The photo has no visible pixels to measure.');
-      setResult({ name: photo.name, chart });
+      setResult({ name: photo.name, chart, suggestions: getEditSuggestions(sample, defaultRecipe()) });
     } catch (error) { setError(error instanceof Error ? error.message : 'The photo could not be measured.'); }
     finally { if (input !== 'sample') bitmap?.close(); lock.current = false; setBusy(false); }
   };
@@ -131,7 +143,7 @@ export function ExposureInspector() {
   return (
     <div className="photo-tool">
       <PhotoInput busy={busy} onPick={pick} />
-      {busy && <p role="status" className="text-sm text-fg-2">Reading exposure…</p>}
+      {busy && <p role="status" className="text-sm text-fg-2">Reviewing photo…</p>}
       {error && <p role="alert" className="text-sm text-warn">{error}</p>}
       {result && (
         <div className="exposure-result">
@@ -147,6 +159,20 @@ export function ExposureInspector() {
             <div><dt>Near black</dt><dd>{(result.chart.shadows * 100).toFixed(2)}%</dd></div>
             <div><dt>Near white</dt><dd>{(result.chart.highlights * 100).toFixed(2)}%</dd></div>
           </dl>
+          <section className="photo-review" aria-label="Editing suggestions">
+            <h3>Editing suggestions</h3>
+            {result.suggestions.length ? (
+              <ul>
+                {result.suggestions.map(({ key, title, reason }) => (
+                  <li key={key}>
+                    <strong>{title}</strong>
+                    <p>{reason}</p>
+                    {SUGGESTION_LESSONS[key] && <Link href={`/learn/${SUGGESTION_LESSONS[key]}`}>See how in Academy</Link>}
+                  </li>
+                ))}
+              </ul>
+            ) : <p>No strong light, contrast, or color issues stood out.</p>}
+          </section>
         </div>
       )}
     </div>

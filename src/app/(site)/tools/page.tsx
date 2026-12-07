@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { ArrowDownRight, ChartNoAxesColumn, FileSliders, Palette, Scaling } from 'lucide-react';
 import { PaletteExtractor, XmpInspector } from '@/components/site/Tools';
+import { SponsorPlacement } from '@/components/site/SponsorPlacement';
 import { ExposureInspector, PhotoResizer } from '@/components/site/PhotoTools';
 import './tools.css';
 
@@ -8,7 +9,7 @@ export const metadata: Metadata = { title: 'Photo tools', description: 'Resize p
 
 const tools = [
   { id: 'resize', title: 'Resize & convert', description: 'Make a JPEG, PNG, or WebP copy at a chosen size. Aspect ratio is preserved and metadata is removed.', icon: Scaling, content: PhotoResizer },
-  { id: 'exposure', title: 'Exposure inspector', description: 'Inspect brightness and individual RGB channels. See how much of the sampled image falls near pure black or white.', icon: ChartNoAxesColumn, content: ExposureInspector },
+  { id: 'exposure', title: 'Exposure inspector', description: 'Inspect brightness and individual RGB channels. See near-black and near-white areas and get suggestions for your next edit.', icon: ChartNoAxesColumn, content: ExposureInspector },
   { id: 'palette', title: 'Palette extractor', description: 'Find dominant colors in a photo and copy their hex values.', icon: Palette, content: PaletteExtractor },
   { id: 'xmp', title: 'XMP preset inspector', description: 'See which Lightroom or Camera Raw preset settings Studio can reproduce. Save the mapped adjustments as a ChromaLab preset.', icon: FileSliders, content: XmpInspector },
 ];
@@ -30,6 +31,7 @@ export default function ToolsPage() {
               <Tool />
             </section>
           ))}
+          <SponsorPlacement placement="tools" />
         </div>
       </div>
     </div>

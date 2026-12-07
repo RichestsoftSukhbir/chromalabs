@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { ArrowRight, ArrowUpRight, ChartNoAxesColumn, Files, FileSliders, Palette, Scaling } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { SponsorPlacement } from '@/components/site/SponsorPlacement';
+import { supportConfig } from '@/lib/site-support';
 import { HomePreview } from '@/components/site/HomePreview';
 import { UNITS } from '@/content/course';
 import './home.css';
@@ -15,12 +16,13 @@ const workflow = [
 
 const utilities = [
   { title: 'Resize & convert', note: 'Make a JPEG, PNG, or WebP copy for delivery.', href: '/tools#resize', icon: Scaling },
-  { title: 'Exposure inspector', note: 'Check brightness, RGB channels, and near-clipped pixels.', href: '/tools#exposure', icon: ChartNoAxesColumn },
+  { title: 'Exposure inspector', note: 'Check clipping and get suggestions for light, contrast, and color.', href: '/tools#exposure', icon: ChartNoAxesColumn },
   { title: 'Palette extractor', note: 'Pull a reusable set of colors from a reference photo.', href: '/tools#palette', icon: Palette },
   { title: 'XMP inspector', note: 'Read preset adjustments and import supported settings.', href: '/tools#xmp', icon: FileSliders },
 ];
 
 export default function Home() {
+  const { donation } = supportConfig();
   return (
     <>
       <section className="site-frame home-hero">
@@ -60,7 +62,7 @@ export default function Home() {
         </div>
       </section>
 
-      <SponsorPlacement className="site-frame mt-8" />
+      <SponsorPlacement placement="home" className="site-frame mt-8" />
 
       <section className="site-frame home-tools">
         <div><p className="eyebrow mb-2">Utilities</p><h2 className="section-title">Work on a single file.</h2><p className="mt-3 max-w-md text-fg-2">Open a tool directly for quick exports, exposure checks, and preset work.</p></div>
@@ -78,7 +80,10 @@ export default function Home() {
 
       <section className="site-frame home-plans">
         <div><p className="eyebrow mb-2"><Files size={14} className="mr-2 inline" />Free & Pro</p><h2 className="section-title">Make your first edit for free.</h2><p className="mt-3 text-fg-2">The editor, batch export, and photo utilities are included. Pro adds reusable delivery settings, numbered contact sheets, and advanced grading labs.</p></div>
-        <Link href="/pricing" className={buttonVariants({ variant: 'outline', className: 'site-cta' })}>Compare plans <ArrowRight /></Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/pricing" className={buttonVariants({ variant: 'outline', className: 'site-cta' })}>Compare plans <ArrowRight /></Link>
+          {donation && <Link href="/support#donate" className={buttonVariants({ variant: 'ghost', className: 'site-cta' })}>Support ChromaLab</Link>}
+        </div>
       </section>
     </>
   );

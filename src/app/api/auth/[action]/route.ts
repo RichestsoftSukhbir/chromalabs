@@ -114,9 +114,13 @@ export async function GET(request: NextRequest, { params }: RouteContext<'/api/a
   const { data: { subscription } } = client.auth.onAuthStateChange((event) => {
     if (event === 'PASSWORD_RECOVERY') recovery = true;
   });
-  const result = await client.auth.exchangeCodeForSession(code);
-  subscription.unsubscribe();
-  const path = result.error ? '/account?auth=failed' :
-    recovery ? '/account?mode=new-password' : '/account';
-  return NextResponse.redirect(new URL(path, config.origin), { headers: privateHeaders });
+  try {
+    const flowId = request.nextUrl.searchParams.get('sb_flow_id') ?? undefined;
+    const result = await client.auth.exchangeCodeForSession(code, { flowId });
+    const path = result.error ? '/account?auth=failed' :
+      recovery ? '/account?mode=new-password' : '/account';
+    return NextResponse.redirect(new URL(path, config.origin), { headers: privateHeaders });
+  } finally {
+    subscription.unsubscribe();
+  }
 }
