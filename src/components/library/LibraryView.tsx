@@ -228,7 +228,7 @@ export function LibraryView() {
   };
 
   return (
-    <div className="library" data-catalog={catalog ? undefined : 'hidden'} data-inspector={panel ? undefined : 'hidden'} data-selection={primary ? true : undefined}>
+    <div className="library" data-catalog={catalog ? undefined : 'hidden'} data-inspector={panel ? undefined : 'hidden'} data-selection={primary ? true : undefined} data-clarity-mask="True">
       <header className="topbar">
         <Link className="brand" href="/" aria-label="ChromaLab home"><Image src="/brand/mark-64.png" width={24} height={24} alt="" priority /><span>ChromaLab</span></Link>
         <nav className="modules" aria-label="Modules">

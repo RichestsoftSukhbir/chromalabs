@@ -27,7 +27,7 @@ export default function ToolsPage() {
         </nav>
         <div className="tools-list">
           {tools.map(({ id, title, description, icon: Icon, content: Tool }) => (
-            <section key={id} id={id} className="tool-section" aria-labelledby={`${id}-title`}>
+            <section key={id} id={id} className="tool-section" aria-labelledby={`${id}-title`} data-clarity-mask="True">
               <header><h2 id={`${id}-title`}><Icon size={18} />{title}</h2><p>{description}</p></header>
               <Tool />
             </section>

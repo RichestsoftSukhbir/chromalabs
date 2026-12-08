@@ -84,7 +84,7 @@ export function Studio({ mode = 'free', task, libraryTabs, empty, title, actions
   ];
 
   return (
-    <div className={`studio ${!guided && showFilmstrip && hasImage ? 'has-filmstrip' : ''}`} data-sheet={sheet} data-focus={!guided && focusMode && hasImage ? true : undefined}>
+    <div className={`studio ${!guided && showFilmstrip && hasImage ? 'has-filmstrip' : ''}`} data-sheet={sheet} data-focus={!guided && focusMode && hasImage ? true : undefined} data-clarity-mask="True">
       <Topbar title={title} actions={actions} guided={guided} onOpen={() => fileRef.current?.click()} onExport={() => setExporting(true)}
         onCopy={() => setSettingsDialog('copy')} focusMode={!guided && focusMode && hasImage} onFocus={() => setFocusMode((value) => !value)} />
       <LibraryPanel tabs={libraryTabs ?? (guided ? ['history', 'recipe'] : undefined)}>

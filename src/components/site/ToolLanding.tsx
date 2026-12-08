@@ -19,7 +19,7 @@ export function ToolLanding({ eyebrow, title, intro, children, steps, formats, f
         <h1 className="display-title mt-3">{title}</h1>
         <p className="mt-5 max-w-2xl text-[17px] leading-7 text-fg-2">{intro}</p>
       </header>
-      <section className="mx-auto mt-10 max-w-4xl border border-line bg-panel p-4 md:p-7" aria-label={title}>
+      <section className="mx-auto mt-10 max-w-4xl border border-line bg-panel p-4 md:p-7" aria-label={title} data-clarity-mask="True">
         {children}
       </section>
       <div className="mx-auto mt-10 grid max-w-4xl gap-8 border-t border-line pt-8 md:grid-cols-2">

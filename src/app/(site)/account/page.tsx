@@ -48,7 +48,7 @@ async function AccountPanel({ searchParams }: { searchParams: PageProps<'/accoun
   const message = typeof query.billing === 'string' && Object.hasOwn(statuses, query.billing) ? statuses[query.billing] : '';
 
   return (
-    <div className="account-grid">
+    <div className="account-grid" data-clarity-mask="True">
       {user && query.mode === 'new-password' && auth?.methods.includes('email')
         ? <AccountForm start="new-password" methods={auth.methods} />
         : user ? <section className="account-form">

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import Script from 'next/script';
 import { HintProvider } from '@/components/ui/Hint';
 import { publicOrigin } from '@/lib/auth/config';
 import './globals.css';
@@ -42,7 +43,23 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   };
   return (
     <html lang="en" className={interTight.variable}>
-      <body><HintProvider>{children}</HintProvider><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} /></body>
+      <body>
+        <HintProvider>{children}</HintProvider>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
+        <Script id="microsoft-clarity" strategy="afterInteractive">
+          {`
+            (function (window, document, projectId) {
+              window.clarity = window.clarity || function () {
+                (window.clarity.q = window.clarity.q || []).push(arguments);
+              };
+              const tag = document.createElement('script');
+              tag.async = true;
+              tag.src = 'https://www.clarity.ms/tag/' + projectId;
+              document.head.appendChild(tag);
+            })(window, document, 'zpprkafd5t');
+          `}
+        </Script>
+      </body>
     </html>
   );
 }
