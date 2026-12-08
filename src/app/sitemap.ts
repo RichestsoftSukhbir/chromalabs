@@ -1,13 +1,15 @@
 import type { MetadataRoute } from 'next';
 import { EXERCISES } from '@/content/activities';
 import { UNITS } from '@/content/course';
+import { tools } from '@/content/tools';
 import { publicOrigin } from '@/lib/auth/config';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const origin = publicOrigin();
 
   const paths = [
-    '/', '/learn', '/practice', '/presets', '/tools', '/tools/raw-to-jpg', '/tools/xmp-viewer', '/tools/color-palette-from-image', '/lightroom-alternative', '/pricing', '/labs', '/support', '/terms', '/privacy',
+    '/', '/learn', '/practice', '/presets', '/tools', '/lightroom-alternative', '/pricing', '/labs', '/support', '/terms', '/privacy',
+    ...tools.map(({ slug }) => `/tools/${slug}`),
     ...UNITS.map(({ id }) => `/learn/${id}`),
     ...EXERCISES.map(({ id }) => `/practice/${id}`),
   ];

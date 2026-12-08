@@ -78,8 +78,13 @@ export async function POST(request: NextRequest, { params }: RouteContext<'/api/
     }
     case 'resend': {
       const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: callback } });
-      if (error?.code === 'over_email_send_rate_limit') return reply({ error: 'Too many verification requests. Wait before trying again.' }, 429);
-      return reply({ next: 'verify', notice: 'If verification is pending, look for a new email.' });
+      if (error?.status === 429 || error?.code === 'over_email_send_rate_limit') {
+        return reply({ error: 'Too many verification requests. Wait before trying again.' }, 429);
+      }
+      if (error && error.code !== 'user_not_found') {
+        return failed('Could not resend the verification email. Check the address or contact ChromaLab support if this continues.');
+      }
+      return reply({ next: 'verify', notice: 'If verification is pending, check your inbox or spam for a new confirmation link or code.' });
     }
     case 'verify': {
       if (!/^\d{6,8}$/.test(token)) return failed('Enter the numeric code from your email.');

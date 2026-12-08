@@ -11,6 +11,8 @@ import { loadScene } from '@/lib/scenes';
 import { photoHistogram, type Channel } from '@/lib/color/histogram';
 import { RangeField } from '@/components/ui/RangeField';
 import { FieldSelect } from '@/components/ui/FieldSelect';
+import { imagePreview } from '@/lib/image-converter';
+import { LocalImagePreview } from './LocalImagePreview';
 import { DropZone } from './Tools';
 
 type ImageInput = File | 'sample';
@@ -122,7 +124,7 @@ const SUGGESTION_LESSONS: Partial<Record<EditSuggestion['key'], string>> = {
 };
 
 export function ExposureInspector() {
-  const [result, setResult] = useState<{ name: string; chart: ReturnType<typeof photoHistogram>; suggestions: EditSuggestion[] } | null>(null);
+  const [result, setResult] = useState<{ name: string; preview: Blob; chart: ReturnType<typeof photoHistogram>; suggestions: EditSuggestion[] } | null>(null);
   const [channel, setChannel] = useState<Channel>('luma');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -137,7 +139,7 @@ export function ExposureInspector() {
       const sample = samplePixels(bitmap, 640);
       const chart = photoHistogram(sample.data);
       if (!chart.pixels) throw new Error('The photo has no visible pixels to measure.');
-      setResult({ name: photo.name, chart, suggestions: getEditSuggestions(sample, defaultRecipe()) });
+      setResult({ name: photo.name, preview: await imagePreview(bitmap), chart, suggestions: getEditSuggestions(sample, defaultRecipe()) });
     } catch (error) { setError(error instanceof Error ? error.message : 'The photo could not be measured.'); }
     finally { if (input !== 'sample') bitmap?.close(); lock.current = false; setBusy(false); }
   };
@@ -155,6 +157,7 @@ export function ExposureInspector() {
             <strong className="font-medium">{result.name}</strong>
             <div><FieldSelect label="Histogram channel" value={channel} options={CHANNELS} onChange={setChannel} /></div>
           </div>
+          <div className="exposure-preview"><LocalImagePreview file={result.preview} alt="Photo used for the histogram" /></div>
           <div className="exposure-graph" role="img" aria-label={`${CHANNELS.find((item) => item.value === channel)?.label} histogram, dark to bright`}>
             {bins.map((bin, index) => <i key={index} data-channel={channel} style={{ height: `${(bin / max) * 100}%` }} />)}
           </div>

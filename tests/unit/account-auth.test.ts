@@ -6,6 +6,7 @@ const origin = 'http://localhost:3000';
 const callback = `${origin}/api/auth/callback`;
 const auth = vi.hoisted(() => ({
   signUp: vi.fn(),
+  resend: vi.fn(),
   signInWithOAuth: vi.fn(),
   resetPasswordForEmail: vi.fn(),
   getUser: vi.fn(),
@@ -45,6 +46,26 @@ describe('Google and email account access', () => {
     const response = await post('signup', { email: 'New@Example.com', password: 'test-password' });
     expect(await response.json()).toMatchObject({ next: 'verify' });
     expect(auth.signUp).toHaveBeenCalledWith({ email: 'new@example.com', password: 'test-password', options: { emailRedirectTo: callback } });
+  });
+
+  it.each([
+    [{ code: 'email_address_not_authorized' }, 400, 'Could not resend'],
+    [{ code: 'over_request_rate_limit', status: 429 }, 429, 'Too many verification requests'],
+  ] as const)('reports verification resend failures (%j)', async (error, status, message) => {
+    auth.resend.mockResolvedValue({ error });
+    const response = await post('resend', { email: 'Test@Example.com' });
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error: expect.stringContaining(message) });
+    expect(auth.resend).toHaveBeenCalledWith({ type: 'signup', email: 'test@example.com', options: { emailRedirectTo: callback } });
+  });
+
+  it('keeps the resend response generic when the address has no account', async () => {
+    auth.resend.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { code: 'user_not_found' } });
+    const address = { email: 'test@example.com' };
+    const accepted = await post('resend', address);
+    const missing = await post('resend', address);
+    expect(missing.status).toBe(accepted.status);
+    expect(await missing.json()).toEqual(await accepted.json());
   });
 
   it('uses the app callback for password recovery and keeps the response generic', async () => {

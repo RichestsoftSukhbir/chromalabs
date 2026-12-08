@@ -25,6 +25,10 @@ export default function CreditsPage() {
           </li>
         ))}
       </ul>
+      <section className="max-w-[44rem] border-t border-line pt-5 text-sm text-fg-2" aria-labelledby="converter-software">
+        <h2 id="converter-software" className="mb-2 text-lg font-medium text-fg">Converter software</h2>
+        <p>ChromaLab uses <a className="underline" href="https://github.com/hoppergee/heic-to">heic-to and libheif</a> for local HEIC decoding and <a className="underline" href="https://github.com/mozilla/pdf.js">Mozilla PDF.js</a> for PDF previews. Source code and license terms are available from their projects.</p>
+      </section>
     </div>
   );
 }

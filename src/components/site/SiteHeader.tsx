@@ -3,13 +3,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { Icon } from '@/components/ui/Icon';
+import { toolGroups, tools } from '@/content/tools';
 
 const NAV = [
   { href: '/editor', label: 'Studio' },
-  { href: '/tools', label: 'Tools' },
   { href: '/presets', label: 'Presets' },
   { href: '/learn', label: 'Academy' },
   { href: '/practice', label: 'Practice' },
@@ -17,9 +18,14 @@ const NAV = [
   { href: '/account', label: 'Account' },
 ];
 
+const featuredConverters = new Set(['image-converter', 'png-converter', 'jpg-converter', 'webp-converter', 'raw-to-jpg', 'heic-to-jpg', 'png-to-webp', 'svg-to-png']);
+const menuTools = tools.filter(({ group, slug }) => group !== 'convert' || featuredConverters.has(slug));
+
 export function SiteHeader() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsTrigger = useRef<HTMLButtonElement>(null);
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-sm">
       <div className="site-frame flex h-16 items-center gap-7">
@@ -28,6 +34,22 @@ export function SiteHeader() {
           ChromaLab
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+          <div onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setToolsOpen(false); }}
+            onKeyDown={(event) => { if (toolsOpen && event.key === 'Escape') { setToolsOpen(false); toolsTrigger.current?.focus(); } }}>
+            <button type="button" ref={toolsTrigger} className="site-nav-link site-tools-trigger text-[13px]" aria-expanded={toolsOpen}
+              aria-controls="site-tools-mega" data-active={path.startsWith('/tools') || undefined} onClick={() => setToolsOpen(!toolsOpen)}>Tools <ChevronDown aria-hidden="true" size={13} /></button>
+            <div id="site-tools-mega" className="site-tools-mega" hidden={!toolsOpen}>
+              <div className="site-tools-mega-grid">
+                {toolGroups.map(({ id, label }) => <section key={id} aria-labelledby={`nav-tools-${id}`}>
+                  <h2 id={`nav-tools-${id}`}>{label}</h2>
+                  <ul>{menuTools.filter(({ group }) => group === id).map(({ name, slug }) => <li key={slug}>
+                    <Link href={`/tools/${slug}`} aria-current={path === `/tools/${slug}` ? 'page' : undefined} onClick={() => setToolsOpen(false)}>{name}</Link>
+                  </li>)}</ul>
+                </section>)}
+              </div>
+              <Link className="site-tools-all" href="/tools" onClick={() => setToolsOpen(false)}>View all tools <ArrowRight aria-hidden="true" size={15} /></Link>
+            </div>
+          </div>
           {NAV.map((n) => {
             const active = path.startsWith(n.href);
             return (
@@ -47,6 +69,14 @@ export function SiteHeader() {
       </div>
       {open && (
         <nav aria-label="Main" className="border-t border-line px-5 py-2 lg:hidden">
+          <details className="site-tools-mobile">
+            <summary>Tools <ChevronDown aria-hidden="true" size={15} /></summary>
+            <Link href="/tools" onClick={() => setOpen(false)}>View all tools</Link>
+            {toolGroups.map(({ id, label }) => <details key={id}>
+              <summary>{label}<ChevronDown aria-hidden="true" size={14} /></summary>
+              {menuTools.filter(({ group }) => group === id).map(({ name, slug }) => <Link key={slug} href={`/tools/${slug}`} onClick={() => setOpen(false)}>{name}</Link>)}
+            </details>)}
+          </details>
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2.5 text-[15px] text-fg-2 no-underline hover:bg-raised hover:text-fg">{n.label}</Link>
           ))}

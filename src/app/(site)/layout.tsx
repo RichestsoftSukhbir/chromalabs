@@ -1,4 +1,5 @@
 import { SiteFooter, SiteHeader } from '@/components/site/SiteHeader';
+import './navigation.css';
 
 export default function SiteLayout({ children }: LayoutProps<'/'>) {
   return (

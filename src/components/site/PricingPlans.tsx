@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
 import { Input } from '@base-ui/react/input';
 import { AppModal } from '@/components/ui/AppModal';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, ShieldMinus } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -36,20 +36,16 @@ export function PricingPlans({ checkout, billingProvider = 'stripe', billingSetu
         </ToggleGroup>
         <p>Save {formatINR(ANNUAL_SAVINGS)} with annual Pro.</p>
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border border-line bg-panel px-4 py-3 text-sm text-fg-2">
-        <span><strong className="text-fg">Ad-free pass</strong> · remove public-page ads for 7 days without subscribing to Pro.</span>
-        {adFreeCheckout ? <form method="post" action="/api/billing/adfree-checkout"><Button type="submit" variant="outline">Get 7 days ad-free</Button></form> : <span className="pricing-note">Temporarily unavailable</span>}
-      </div>
       <div className="pricing-grid">
         <Card className="pricing-plan">
           <div className="pricing-plan-heading"><h2>Free</h2><p>Import, develop, and export photos in your browser.</p></div>
-          <PlanAmount rupees={0} suffix="free to use" />
+          <div className="pricing-plan-price"><PlanAmount rupees={0} suffix="free to use" /></div>
           <FeatureList features={FREE_FEATURES} />
           <div className="pricing-plan-actions"><Link href="/editor" className={buttonVariants({ variant: 'outline', className: 'site-cta' })}>Open Studio free <ArrowRight /></Link></div>
         </Card>
         <Card className="pricing-plan pricing-plan-pro">
           <div className="pricing-plan-heading"><h2>Pro</h2><p>Repeatable delivery settings, more looks, and advanced grading projects.</p></div>
-          <div aria-live="polite">
+          <div className="pricing-plan-price" aria-live="polite">
             <PlanAmount rupees={price.rupees} suffix={price.suffix} />
             {interval === 'year' && <p className="pricing-note">Billed annually in one payment.</p>}
           </div>
@@ -65,11 +61,18 @@ export function PricingPlans({ checkout, billingProvider = 'stripe', billingSetu
         </Card>
         <Card className="pricing-plan pricing-plan-creator">
           <div className="pricing-plan-heading"><h2>Creator <span>Planned</span></h2><p>Sell looks, share proofs, and work with clients.</p></div>
-          <div><PlanAmount rupees={CREATOR_MONTHLY_RUPEES} suffix="/ month" /><p className="pricing-note">Proposed monthly price.</p></div>
+          <div className="pricing-plan-price"><PlanAmount rupees={CREATOR_MONTHLY_RUPEES} suffix="/ month" /><p className="pricing-note">Proposed monthly price.</p></div>
           <FeatureList features={['Everything in Pro', ...CREATOR_FEATURES]} planned />
           <div className="pricing-plan-actions"><a href="#creator" className={buttonVariants({ variant: 'outline', className: 'site-cta' })}>Explore the Creator plan <ArrowRight /></a></div>
         </Card>
       </div>
+      <section className="pricing-pass" aria-labelledby="pricing-pass-title">
+        <div className="pricing-pass-heading">
+          <ShieldMinus aria-hidden="true" size={21} />
+          <div><h2 id="pricing-pass-title">7-day ad-free pass</h2><p>Hide ads on public pages for a week without a Pro subscription.</p></div>
+        </div>
+        {adFreeCheckout ? <form method="post" action="/api/billing/adfree-checkout"><Button type="submit" variant="outline" className="site-cta">Get 7 days ad-free</Button></form> : <span className="pricing-pass-status">Temporarily unavailable</span>}
+      </section>
       {canRestore && <div className="mt-5 border border-line bg-panel px-4 py-3 text-sm text-fg-2">
         {subscribed ? <form action="/api/billing/recovery" method="post" className="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="outline">Download recovery code</Button>

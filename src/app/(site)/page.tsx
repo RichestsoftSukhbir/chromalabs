@@ -10,6 +10,7 @@ import { UNITS } from '@/content/course';
 import './home.css';
 
 export const metadata = {
+  alternates: { canonical: '/' },
   title: 'Free Photo Editor for RAW Files – Edit in Your Browser',
   description: 'A free private photo editor for RAW files. Edit camera photos in your browser, practice color grading, inspect exposure, and export without uploading originals.',
   keywords: ['free photo editor for RAW files', 'private RAW photo editor', 'photo editor in your browser', 'photo color correction online', 'Lightroom alternative'],
@@ -23,7 +24,7 @@ const workflow = [
 
 const utilities = [
   { title: 'RAW to JPG converter', note: 'Make a private JPG copy for delivery.', href: '/tools/raw-to-jpg', icon: Scaling },
-  { title: 'Exposure inspector', note: 'Check clipping and get suggestions for light, contrast, and color.', href: '/tools#exposure', icon: ChartNoAxesColumn },
+  { title: 'Exposure inspector', note: 'Check clipping and get suggestions for light, contrast, and color.', href: '/tools/photo-histogram', icon: ChartNoAxesColumn },
   { title: 'Color palette from image', note: 'Pull reusable HEX colors from a reference photo.', href: '/tools/color-palette-from-image', icon: Palette },
   { title: 'XMP file viewer', note: 'Read preset adjustments and import supported settings.', href: '/tools/xmp-viewer', icon: FileSliders },
 ];
@@ -86,7 +87,7 @@ export default function Home() {
       </section>
 
       <section className="site-frame home-capabilities" aria-labelledby="capabilities-title">
-        <div className="home-section-heading"><p className="eyebrow"><Sparkles size={14} /> A smarter photo workflow</p><h2 id="capabilities-title" className="section-title">Everything you need to make color feel intentional.</h2><p>ChromaLab combines a private online RAW editor with a visual color grading course, so every slider has a reason behind it.</p></div>
+        <div className="home-section-heading"><p className="eyebrow home-icon-label"><Sparkles aria-hidden="true" size={14} /><span>A smarter photo workflow</span></p><h2 id="capabilities-title" className="section-title">Everything you need to make color feel intentional.</h2><p>ChromaLab combines a private online RAW editor with a visual color grading course, so every slider has a reason behind it.</p></div>
         <div className="home-capability-grid">
           {[
             { icon: Globe2, title: 'Edit in your browser', text: 'Open RAW, JPEG, PNG, TIFF, and modern image formats without installing a desktop editor.' },
@@ -103,7 +104,7 @@ export default function Home() {
           <div className="home-intelligence-overlay"><BrainCircuit size={17} /><span>Local image intelligence</span><b>RAW → balanced grade</b></div>
         </div>
         <div className="home-intelligence-copy">
-          <p className="eyebrow"><WandSparkles size={14} /> Smart Grade, without the cloud</p>
+          <p className="eyebrow home-icon-label"><WandSparkles aria-hidden="true" size={14} /><span>Smart Grade, without the cloud</span></p>
           <h2 id="intelligence-title" className="section-title">An editing brain that explains its choices.</h2>
           <p>ChromaLab reads the image’s histogram, color balance, highlights, shadows, and scene cues in your browser. It recommends a correction, lets you choose the intent, and keeps every adjustment editable.</p>
           <div className="home-intelligence-points">

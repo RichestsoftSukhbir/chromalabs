@@ -5,7 +5,8 @@
 
 import type { PhotoMeta } from '@/lib/storage';
 
-export const RAW_EXTENSIONS = ['dng', 'cr2', 'cr3', 'crw', 'nef', 'nrw', 'arw', 'srf', 'sr2', 'raf', 'orf', 'ori', 'rw2', 'rwl', 'pef', 'srw', '3fr', 'fff', 'iiq', 'erf', 'kdc', 'dcr', 'mrw', 'mos', 'x3f', 'raw', 'gpr'];
+import { RAW_EXTENSIONS } from './image-formats';
+export { RAW_EXTENSIONS } from './image-formats';
 
 export const extensionOf = (name: string) => name.toLowerCase().split('.').pop() ?? '';
 export const isRawName = (name: string) => RAW_EXTENSIONS.includes(extensionOf(name));

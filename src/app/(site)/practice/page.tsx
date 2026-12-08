@@ -5,7 +5,7 @@ import { Suspense } from 'react';
 import { EXERCISES } from '@/content/activities';
 import { ActivityList, ProgressSummary } from '@/components/learn/ActivityList';
 
-export const metadata: Metadata = { title: 'RAW Photos to Practice Editing – Free Challenges', description: 'Download free RAW photos to practice editing, then fix exposure, white balance, contrast, and color in scored browser challenges.' };
+export const metadata: Metadata = { alternates: { canonical: '/practice' }, title: 'RAW Photos to Practice Editing – Free Challenges', description: 'Download free RAW photos to practice editing, then fix exposure, white balance, contrast, and color in scored browser challenges.' };
 
 export default function PracticePage() {
   return (

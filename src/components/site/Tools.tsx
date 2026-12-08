@@ -121,31 +121,49 @@ export function PaletteExtractor() {
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
+  const [busy, setBusy] = useState(false);
+  const locked = useRef(false);
+
+  async function analyze(input: File | 'sample') {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true);
+    setError(''); setPalette(null); setPreview(null); setCopied('');
+    let bmp: ImageBitmap | undefined;
+    try {
+      let file: File;
+      if (input === 'sample') {
+        const response = await fetch('/samples/red-rocks.jpg');
+        if (!response.ok) throw new Error('The sample image is unavailable.');
+        file = new File([await response.blob()], 'red-rocks.jpg', { type: 'image/jpeg' });
+      } else { file = input; }
+      const error = validateFile(file);
+      if (error) throw new Error(error);
+      bmp = await decodeFile(file);
+      const k = Math.min(1, 360 / Math.max(bmp.width, bmp.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bmp.width * k));
+      canvas.height = Math.max(1, Math.round(bmp.height * k));
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) throw new Error('This browser could not prepare the image.');
+      context.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      const result = extractPalette(context.getImageData(0, 0, canvas.width, canvas.height).data);
+      if (!result.length) throw new Error('This photo has no visible pixels to sample.');
+      setPalette(result);
+      setPreview(canvas.toDataURL('image/png'));
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'That image could not be decoded.'); }
+    finally { bmp?.close(); locked.current = false; setBusy(false); }
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      <DropZone accept={ACCEPT_ATTR} label="Drop a photo to pull out its dominant colors" onFile={async (f) => {
-        setError(''); setPalette(null); setPreview(null); setCopied('');
-        const err = validateFile(f);
-        if (err) { setError(err); return; }
-        try {
-          const bmp = await decodeFile(f);
-          const k = Math.min(1, 200 / Math.max(bmp.width, bmp.height));
-          const c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
-          const g = c.getContext('2d', { willReadFrequently: true })!;
-          g.drawImage(bmp, 0, 0, c.width, c.height);
-          bmp.close();
-          const result = extractPalette(g.getImageData(0, 0, c.width, c.height).data);
-          if (!result.length) { setError('This photo has no visible pixels to sample.'); return; }
-          setPalette(result);
-          setPreview(c.toDataURL('image/jpeg', 0.8));
-        } catch { setError('That image could not be decoded'); }
-      }} />
+      <DropZone accept={ACCEPT_ATTR} label="Drop a photo to pull out its dominant colors" disabled={busy} onFile={(file) => void analyze(file)} />
+      <button type="button" className="btn btn-quiet self-start" disabled={busy} onClick={() => void analyze('sample')}>Try a sample image</button>
       {error && <p className="text-[13px] text-warn">{error}</p>}
       {palette && (
         <div className="flex flex-col gap-3 sm:flex-row">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {preview && <img src={preview} alt="" className="w-full rounded-lg object-cover sm:w-48" />}
+          {preview && <img src={preview} alt="Image used to extract the palette" className="w-full rounded-sm object-contain sm:w-48" />}
           <ul className="flex flex-1 flex-col gap-1">
             {palette.map((s, index) => (
               <li key={`${hex(s)}-${index}`}>

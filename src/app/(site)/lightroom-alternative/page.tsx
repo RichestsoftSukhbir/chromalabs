@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, Check, ShieldCheck, Sparkles } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = { alternates: { canonical: '/lightroom-alternative' },
   title: 'Free Lightroom Alternative in Your Browser',
   description: 'Try a free private Lightroom alternative in your browser. Edit RAW photos locally, learn color grading, practice on real challenges, and export without uploading originals.',
 };
