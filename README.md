@@ -4,6 +4,19 @@ A browser photo editor and colour-grading school. Organise and develop photos (R
 
 Photo editing, project storage, and learning progress run on your device. Optional Pro billing runs through Stripe and optional accounts use Supabase Auth.
 
+## Continuing this project
+
+This handoff records the local setup and the checks that still need an owner or a production deployment.
+
+- **Product and design.** ChromaLab is a browser-first RAW editor, with a free Studio and a beginner-friendly Academy. Keep the photo editor the focus of the homepage and pricing. Use restrained, square-edged desktop panels, Inter Tight, custom tooltips and dialogs, and touch-friendly layouts. Keep the core edit and export workflows open to guests.
+- **Accounts.** The local app uses Supabase at `http://localhost:3000` with Google and email/password enabled in the app. Google’s redirect through Supabase was verified. Email signup, verification, resend, and password reset support links and configured codes. Confirm a complete user sign-in and live email delivery with the project owner. Public email needs working SMTP. GitHub can be enabled when its Supabase provider is configured.
+- **Billing.** Free remains available. Pro is ₹399/month or ₹3,990/year. Creator is planned at ₹799/month. Guests can manage Stripe billing by checkout email when the hosted portal is configured, and a recovery code restores Pro in another browser. Signed-in users can link Pro after the Supabase billing migration and server credential are configured. Live Stripe checkout and the portal still need configuration and end-to-end verification.
+- **Support and sponsorships.** The local Donate button points to [Buy Me a Coffee](https://buymeacoffee.com/sukhfx). Its placement was verified locally. The provider rejected the automated page check, so the actual checkout remains unverified. Sponsor inquiries need a public contact email. Direct ads and sponsor cards need real campaigns. Placement options are Home, Practice, Tools, and Support. There are no ad placements in Studio or export.
+- **On-device assistance.** Edit Coach in Develop explains suggested adjustments and supports preview, apply, and undo. Exposure Inspector also gives editing suggestions and links to Academy lessons. Both use local photo analysis with no model service or API key.
+- **Release checks.** Do not assume `chromalab.vercel.app` belongs to this project. Confirm the production domain in the deployment dashboard before adding it to Google OAuth. Publish public privacy and terms pages before submitting OAuth branding for production verification. The last feature build passed with 58 tests. Verify live Google sign-in, email delivery, checkout, and donations before treating those paths as launch-ready.
+
+See the configuration sections below for environment names. The local configuration is in `.env.local`. Keep provider secrets there or in the host environment.
+
 ## Run it
 
 Requires Node 20 or newer (tested on Node 24).
