@@ -1,16 +1,20 @@
 import type { MetadataRoute } from 'next';
 import { EXERCISES } from '@/content/activities';
 import { UNITS } from '@/content/course';
-import { appOrigin } from '@/lib/auth/config';
+import { publicOrigin } from '@/lib/auth/config';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const origin = appOrigin();
-  if (!origin?.startsWith('https://')) return [];
+  const origin = publicOrigin();
 
   const paths = [
-    '/', '/editor', '/learn', '/practice', '/presets', '/tools', '/pricing', '/labs', '/support',
+    '/', '/learn', '/practice', '/presets', '/tools', '/tools/raw-to-jpg', '/tools/xmp-viewer', '/tools/color-palette-from-image', '/lightroom-alternative', '/pricing', '/labs', '/support', '/terms', '/privacy',
     ...UNITS.map(({ id }) => `/learn/${id}`),
     ...EXERCISES.map(({ id }) => `/practice/${id}`),
   ];
-  return paths.map((path) => ({ url: new URL(path, origin).href }));
+  return paths.map((path) => ({
+    url: new URL(path, origin).href,
+    lastModified: new Date(),
+    changeFrequency: path === '/' ? 'weekly' as const : 'monthly' as const,
+    priority: path === '/' ? 1 : path.startsWith('/tools/') || path === '/practice' ? 0.9 : 0.7,
+  }));
 }

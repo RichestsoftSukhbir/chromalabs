@@ -10,6 +10,7 @@ import { GradePreview } from '@/components/site/GradePreview';
 import { LABS } from '@/lib/billing/labs';
 import { resolveSubscription } from '@/lib/billing/account';
 import { ACCESS_COOKIE, billingConfig, isPro } from '@/lib/billing/stripe';
+import { isRazorpayActive, razorpayConfig, subscriptionFromCookie } from '@/lib/billing/razorpay';
 import { getScene } from '@/lib/scenes';
 
 export const metadata: Metadata = { title: 'Grading labs', description: 'Advanced ChromaLab grading briefs, worked examples, and presets.' };
@@ -27,9 +28,12 @@ export default function LabsPage() {
 
 async function LabAccess() {
   const config = billingConfig();
-  const cookie = config ? (await cookies()).get(ACCESS_COOKIE)?.value : undefined;
+  const razorpay = razorpayConfig();
+  const cookie = (await cookies()).get(ACCESS_COOKIE)?.value;
   const subscription = config ? await resolveSubscription(config, cookie).catch(() => null) : null;
-  if (!config || !subscription || !isPro(subscription, config)) return <LabOverview />;
+  const razorpaySubscription = razorpay ? await subscriptionFromCookie(cookie, razorpay).catch(() => null) : null;
+  const active = razorpay ? isRazorpayActive(razorpaySubscription) : !!(config && subscription && isPro(subscription, config));
+  if (!active) return <LabOverview />;
   return (
     <div className="mt-8 grid gap-6">
       {LABS.map((lab) => (
@@ -42,7 +46,7 @@ async function LabAccess() {
             <h3 className="font-medium">Final review</h3><p className="mt-1 mb-5 text-fg-2">{lab.review}</p>
             <div className="flex flex-wrap gap-2">
               <Link href={`/editor?scene=${lab.scene}`} className={buttonVariants()}>Edit sample <ArrowRight /></Link>
-              <a href={`/api/billing/preset?lab=${lab.id}`} className={buttonVariants({ variant: 'outline' })}><Download /> {lab.preset}</a>
+              <a href={`${razorpay ? '/api/razorpay/preset' : '/api/billing/preset'}?lab=${lab.id}`} className={buttonVariants({ variant: 'outline' })}><Download /> {lab.preset}</a>
             </div>
           </div>
           <GradePreview scene={lab.scene} recipe={lab.recipe} />

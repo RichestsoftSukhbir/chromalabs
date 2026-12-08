@@ -10,8 +10,11 @@ import { Card } from '@/components/ui/card';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ANNUAL_SAVINGS, CREATOR_FEATURES, CREATOR_MONTHLY_RUPEES, FREE_FEATURES, formatINR, PRICES, PRO_FEATURES, type BillingInterval } from '@/lib/billing/plans';
 
-export function PricingPlans({ checkout, canRestore = false, subscribed = false, canManage = false, message }: {
+export function PricingPlans({ checkout, billingProvider = 'stripe', billingSetup = [], adFreeCheckout = false, canRestore = false, subscribed = false, canManage = false, message }: {
   checkout?: Record<BillingInterval, boolean>;
+  billingProvider?: 'stripe' | 'razorpay';
+  billingSetup?: string[];
+  adFreeCheckout?: boolean;
   canRestore?: boolean;
   subscribed?: boolean;
   canManage?: boolean;
@@ -22,6 +25,7 @@ export function PricingPlans({ checkout, canRestore = false, subscribed = false,
   return (
     <>
       {message && <p role="status" className="my-3 border border-line bg-panel px-4 py-3 text-sm text-fg-2">{message}</p>}
+      {billingSetup.length > 0 && <div role="status" className="my-3 border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-2"><strong className="text-fg">Checkout is not connected yet.</strong> Add the {billingProvider === 'razorpay' ? 'Razorpay credentials, plan IDs, and ChromaLab billing secret' : 'Stripe test credentials and Price IDs'} to <code>.env.local</code>, then restart the dev server. Missing: {billingSetup.join(', ')}.</div>}
       <div className="pricing-period">
         <ToggleGroup aria-label="Pro billing interval" value={[interval]} onValueChange={(values) => {
           const next = values[0];
@@ -31,6 +35,10 @@ export function PricingPlans({ checkout, canRestore = false, subscribed = false,
           <ToggleGroupItem value="year" className="data-pressed:bg-primary data-pressed:text-primary-foreground">Annual</ToggleGroupItem>
         </ToggleGroup>
         <p>Save {formatINR(ANNUAL_SAVINGS)} with annual Pro.</p>
+      </div>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border border-line bg-panel px-4 py-3 text-sm text-fg-2">
+        <span><strong className="text-fg">Ad-free pass</strong> · remove public-page ads for 7 days without subscribing to Pro.</span>
+        {adFreeCheckout ? <form method="post" action="/api/billing/adfree-checkout"><Button type="submit" variant="outline">Get 7 days ad-free</Button></form> : <span className="pricing-note">Temporarily unavailable</span>}
       </div>
       <div className="pricing-grid">
         <Card className="pricing-plan">
@@ -49,9 +57,8 @@ export function PricingPlans({ checkout, canRestore = false, subscribed = false,
           <div className="pricing-plan-actions">
             {subscribed && <Link href="/labs" className={buttonVariants({ className: 'site-cta' })}>Open Pro labs and presets <ArrowRight /></Link>}
             {canManage ? <form method="post" action="/api/billing/portal"><Button type="submit" variant="outline" className="site-cta">Manage subscription</Button></form>
-              : checkout?.[interval] ? <form method="post" action="/api/billing/checkout">
-                <input type="hidden" name="interval" value={interval} />
-                <Button type="submit" className="site-cta">Subscribe {price.label.toLowerCase()} <ArrowRight /></Button>
+              : checkout?.[interval] ? billingProvider === 'razorpay' ? <RazorpayButton interval={interval} priceLabel={price.label} /> : <form method="post" action="/api/billing/checkout">
+                <input type="hidden" name="interval" value={interval} /><Button type="submit" className="site-cta">Subscribe {price.label.toLowerCase()} <ArrowRight /></Button>
               </form>
                 : <div><Link href="/labs" className={buttonVariants({ variant: 'outline', className: 'site-cta' })}>Preview Pro <ArrowRight /></Link><p className="pricing-note mt-2">{checkout?.month || checkout?.year ? `${price.label} checkout is currently unavailable.` : 'Pro checkout is currently unavailable.'}</p></div>}
           </div>
@@ -71,6 +78,43 @@ export function PricingPlans({ checkout, canRestore = false, subscribed = false,
       </div>}
     </>
   );
+}
+
+function RazorpayButton({ interval, priceLabel }: { interval: BillingInterval; priceLabel: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function start() {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      const response = await fetch('/api/razorpay/checkout', { method: 'POST', body: new URLSearchParams({ interval }) });
+      const result = await response.json() as { keyId?: string; subscriptionId?: string; name?: string; description?: string; error?: string };
+      if (!response.ok || !result.keyId || !result.subscriptionId) throw new Error(result.error || 'Could not start Razorpay checkout.');
+      await loadRazorpayScript();
+      const Razorpay = (window as Window & { Razorpay?: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay;
+      if (!Razorpay) throw new Error('Razorpay checkout could not load.');
+      const checkout = new Razorpay({ key: result.keyId, subscription_id: result.subscriptionId, name: result.name, description: result.description, theme: { color: '#d5ff54' }, handler: async (payment: Record<string, string>) => {
+        const verified = await fetch('/api/razorpay/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payment) });
+        const verification = await verified.json() as { redirect?: string; error?: string };
+        if (!verified.ok) throw new Error(verification.error || 'Payment verification failed.');
+        window.location.assign(verification.redirect || '/account?billing=activated');
+      }, modal: { ondismiss: () => setBusy(false) } });
+      checkout.open();
+    } catch (error) { setError(error instanceof Error ? error.message : 'Could not start checkout.'); setBusy(false); }
+  }
+
+  return <div><Button type="button" className="site-cta" onClick={() => void start()} disabled={busy}>{busy ? 'Opening checkout…' : `Subscribe ${priceLabel.toLowerCase()}`} <ArrowRight /></Button>{error && <p className="pricing-note mt-2" role="alert">{error}</p>}</div>;
+}
+
+function loadRazorpayScript() {
+  if (typeof window !== 'undefined' && (window as Window & { Razorpay?: unknown }).Razorpay) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'; script.async = true;
+    script.onload = () => resolve(); script.onerror = () => reject(new Error('Razorpay checkout could not load.'));
+    document.body.appendChild(script);
+  });
 }
 
 function PlanAmount({ rupees, suffix }: { rupees: number; suffix: string }) {

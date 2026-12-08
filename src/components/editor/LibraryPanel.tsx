@@ -11,7 +11,7 @@ import { toast } from '@/components/ui/Toast';
 import { SheetGrip } from './Develop';
 import { useEditor, useShownRecipe, type LeftTab } from '@/store/editor';
 import { useLibrary } from '@/store/library';
-import { STARTER_PRESETS, type Preset } from '@/lib/recipe/presets';
+import { PREMIUM_PRESETS, STARTER_PRESETS, type Preset } from '@/lib/recipe/presets';
 import { applyPartial, cloneRecipe, normalize, type Recipe } from '@/lib/recipe/recipe';
 import { explain, summarize } from '@/lib/recipe/explain';
 import { fromChromaFile, parseXmp, toChromaFile, MAX_PRESET_BYTES, type XmpResult } from '@/lib/recipe/files';
@@ -95,8 +95,14 @@ function PresetsPane({ active }: { active: boolean }) {
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState('');
   const [report, setReport] = useState<{ file: string; result: XmpResult } | null>(null);
-  const all = [...STARTER_PRESETS, ...userPresets];
+  const [premiumAccess, setPremiumAccess] = useState(false);
+  const all = [...STARTER_PRESETS, ...(premiumAccess ? PREMIUM_PRESETS : []), ...userPresets];
   useThumbnails(all, ref, active);
+
+  useEffect(() => {
+    if (!active) return;
+    fetch('/api/razorpay/access', { cache: 'no-store' }).then((response) => response.json() as Promise<{ active?: boolean }>).then((result) => setPremiumAccess(!!result.active)).catch(() => setPremiumAccess(false));
+  }, [active]);
 
   const importFile = async (file: File) => {
     if (file.size > MAX_PRESET_BYTES) { toast('That preset file is over 1 MB'); return; }
@@ -121,6 +127,7 @@ function PresetsPane({ active }: { active: boolean }) {
       <div className="list-head"><span>Starter looks</span></div>
       <div className="preset-list" role="list">
         {STARTER_PRESETS.map((p) => <PresetRow key={p.id} preset={p} />)}
+        {premiumAccess && PREMIUM_PRESETS.map((p) => <PresetRow key={p.id} preset={p} />)}
       </div>
       <div className="list-head">
         <span>Your presets</span>

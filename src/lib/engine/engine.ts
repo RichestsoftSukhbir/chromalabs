@@ -7,6 +7,7 @@ import { buildToneLUT } from './curves';
 import { BLUR_FRAG, COPY_FRAG, FRAG, PASS_VERT, VERT } from './shaders';
 import { frameSize, outputSize, type Recipe } from '@/lib/recipe/recipe';
 import { MaskRasterizer } from './masks';
+import { WEBGL2_ATTRIBUTES } from '@/lib/use-client';
 
 export type View = { scale: number; cx: number; cy: number };
 export type Histogram = { r: Uint32Array; g: Uint32Array; b: Uint32Array; l: Uint32Array; clipLo: number; clipHi: number };
@@ -109,7 +110,7 @@ export class Engine {
 
   constructor(canvas: HTMLCanvasElement | OffscreenCanvas) {
     this.canvas = canvas;
-    const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false }) as WebGL2RenderingContext | null;
+    const gl = canvas.getContext('webgl2', WEBGL2_ATTRIBUTES) as WebGL2RenderingContext | null;
     if (!gl) throw new Error('WebGL 2 is not available in this browser');
     this.gl = gl;
     this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);

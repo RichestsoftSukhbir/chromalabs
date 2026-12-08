@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Mail } from 'lucide-react';
+import { ArrowRight, GalleryVerticalEnd, Mail, ShieldCheck, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 type Mode = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset' | 'new-password';
@@ -17,7 +17,7 @@ const actions: Record<Mode, string> = {
 export function AccountForm({ failed, start = 'signin', methods }: {
   failed?: boolean;
   start?: 'signin' | 'signup' | 'new-password';
-  methods: ('google' | 'github' | 'email')[];
+  methods: ('google' | 'email')[];
 }) {
   const [mode, setMode] = useState<Mode>(start);
   const [email, setEmail] = useState('');
@@ -74,8 +74,12 @@ export function AccountForm({ failed, start = 'signin', methods }: {
   }
 
   return (
-    <section className="account-form" aria-label="Account access" aria-busy={busy}>
-      <h2>{entryMode && showEmail ? (mode === 'signup' ? 'Create your account' : 'Sign in to ChromaLab') : actions[mode]}</h2>
+    <section className="account-form account-form-auth" aria-label="Account access" aria-busy={busy}>
+      <div className="account-form-kicker"><span><Sparkles size={14} /> ChromaLab identity</span><span className="mono">LOCAL-FIRST</span></div>
+      <div className="account-form-intro">
+        <div className="account-form-mark"><GalleryVerticalEnd size={22} /></div>
+        <div><h2>{entryMode && showEmail ? (mode === 'signup' ? 'Build your personal darkroom' : 'Welcome back to ChromaLab') : actions[mode]}</h2><p>{mode === 'signup' ? 'Save your Pro access and keep your learning journey connected.' : 'Continue editing, learning, and managing your ChromaLab plan.'}</p></div>
+      </div>
       {entryMode && showEmail && (
         <div className="account-mode-switch" role="group" aria-label="Account action">
           <Button type="button" variant="ghost" aria-pressed={mode === 'signin'} disabled={busy} onClick={() => select('signin')}>Sign in</Button>
@@ -83,8 +87,7 @@ export function AccountForm({ failed, start = 'signin', methods }: {
         </div>
       )}
       {social && <div className="account-providers">
-        {methods.includes('google') && <Button type="button" variant="outline" disabled={busy} onClick={() => void send('oauth', { provider: 'google' })}>Continue with Google</Button>}
-        {methods.includes('github') && <Button type="button" variant="outline" disabled={busy} onClick={() => void send('oauth', { provider: 'github' })}>Continue with GitHub</Button>}
+        {methods.includes('google') && <Button type="button" variant="outline" disabled={busy} onClick={() => void send('oauth', { provider: 'google' })}><span className="provider-icon provider-google" aria-hidden="true"><svg viewBox="0 0 24 24" role="presentation"><path fill="#4285F4" d="M21.35 12.27c0-.74-.07-1.45-.2-2.13H12v4.03h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.14c1.84-1.69 2.91-4.17 2.91-7.29Z"/><path fill="#34A853" d="M12 21.7c2.63 0 4.84-.87 6.45-2.35l-3.14-2.45c-.87.58-1.98.92-3.31.92-2.54 0-4.7-1.72-5.47-4.03H3.29v2.53A9.75 9.75 0 0 0 12 21.7Z"/><path fill="#FBBC05" d="M6.53 13.79A5.86 5.86 0 0 1 6.22 12c0-.62.11-1.22.31-1.79V7.68H3.29A9.75 9.75 0 0 0 2.25 12c0 1.57.38 3.05 1.04 4.32l3.24-2.53Z"/><path fill="#EA4335" d="M12 6.18c1.43 0 2.71.49 3.72 1.46l2.79-2.79C16.84 3.17 14.63 2.3 12 2.3a9.75 9.75 0 0 0-8.71 5.38l3.24 2.53C7.3 7.9 9.46 6.18 12 6.18Z"/></svg></span>Continue with Google</Button>}
       </div>}
       {social && showEmail && <p className="account-email-divider">or use email</p>}
       {showEmail && <form onSubmit={submit} noValidate className="app-modal-form">
@@ -117,6 +120,7 @@ export function AccountForm({ failed, start = 'signin', methods }: {
         {mode === 'verify' && <Button type="button" variant="ghost" disabled={busy} onClick={() => void send('resend', { email })}><Mail size={15} />Resend verification email</Button>}
         {mode === 'reset' && <Button type="button" variant="ghost" disabled={busy} onClick={() => void send('forgot', { email })}>Send another reset email</Button>}
       </div>}
+      <div className="account-trust"><ShieldCheck size={15} /><span>Your photos stay on this device. Account data is used for sign-in and billing access only.</span></div>
     </section>
   );
 }

@@ -4,6 +4,15 @@ import { PRICES, PRO_CURRENCY, type BillingInterval } from './plans';
 
 export const ACCESS_COOKIE = 'chromalab_pro';
 export const CHECKOUT_COOKIE = 'chromalab_checkout';
+export const AD_FREE_COOKIE = 'chromalab_ad_free';
+export const AD_FREE_CHECKOUT_COOKIE = 'chromalab_ad_free_checkout';
+export const AD_FREE_DAYS = 7;
+
+export function billingStatus() {
+  const missing = ['STRIPE_SECRET_KEY', 'CHROMALAB_BILLING_SECRET', 'STRIPE_PRO_INR_MONTHLY_PRICE or STRIPE_PRO_INR_ANNUAL_PRICE']
+    .filter((key) => key.startsWith('STRIPE_PRO') ? !process.env.STRIPE_PRO_INR_MONTHLY_PRICE && !process.env.STRIPE_PRO_INR_ANNUAL_PRICE : !process.env[key]);
+  return { configured: missing.length === 0, missing };
+}
 
 export function billingConfig() {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -26,6 +35,7 @@ export function billingConfig() {
     secure: url.protocol === 'https:',
     secret,
     prices,
+    adFreePriceId: process.env.STRIPE_AD_FREE_7D_PRICE,
     entitledPriceIds,
     stripe: new Stripe(key, { timeout: 8000, maxNetworkRetries: 1 }),
   };
@@ -41,6 +51,21 @@ export function accessId(cookie: string | undefined, secret: string, purpose: 'b
   if (!cookie || !/^sub_[a-zA-Z0-9]+\.[0-9a-f]{64}$/.test(cookie)) return null;
   const id = cookie.slice(0, cookie.indexOf('.'));
   return timingSafeEqual(Buffer.from(cookie), Buffer.from(signAccess(id, secret, purpose))) ? id : null;
+}
+
+export function signAdFree(expiresAt: number, secret: string) {
+  const value = String(Math.floor(expiresAt));
+  return `${value}.${createHmac('sha256', secret).update(`ad-free:${value}`).digest('hex')}`;
+}
+
+export function adFreeUntil(cookie: string | undefined, secret: string) {
+  if (!cookie || !/^\d{10,14}\.[0-9a-f]{64}$/.test(cookie)) return null;
+  const value = cookie.slice(0, cookie.indexOf('.'));
+  const expiresAt = Number(value);
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) return null;
+  const expected = signAdFree(expiresAt, secret);
+  if (!timingSafeEqual(Buffer.from(cookie), Buffer.from(expected))) return null;
+  return expiresAt;
 }
 
 export function isPro(subscription: Stripe.Subscription, config: BillingConfig) {

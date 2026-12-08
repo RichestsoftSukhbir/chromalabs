@@ -60,7 +60,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-24 border-t border-line">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-5 py-10 text-[13px] text-fg-3 md:flex-row md:items-center md:justify-between md:px-8">
-        <div className="flex flex-wrap gap-x-4 gap-y-2"><span>ChromaLab</span><Link href="/support" className="hover:underline">Support</Link><Link href="/account" className="hover:underline">Account and billing</Link></div>
+        <div className="flex flex-wrap gap-x-4 gap-y-2"><span>ChromaLab</span><Link href="/support" className="hover:underline">Support</Link><Link href="/account" className="hover:underline">Account and billing</Link><Link href="/privacy" className="hover:underline">Privacy</Link><Link href="/terms" className="hover:underline">Terms</Link></div>
         <p>Photos and projects stay on this device unless you export them · <Link href="/credits" className="text-fg-2 underline-offset-4 hover:underline">Photo credits</Link></p>
       </div>
     </footer>

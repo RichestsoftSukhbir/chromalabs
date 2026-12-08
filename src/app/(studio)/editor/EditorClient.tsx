@@ -6,7 +6,7 @@ import { Studio } from '@/components/editor/Studio';
 import { LibraryView } from '@/components/library/LibraryView';
 import { useEditor } from '@/store/editor';
 import { openFile, openProject, openScene } from '@/lib/editor-actions';
-import { STARTER_PRESETS } from '@/lib/recipe/presets';
+import { PREMIUM_PRESETS, STARTER_PRESETS } from '@/lib/recipe/presets';
 import { useLibrary } from '@/store/library';
 
 /**
@@ -36,9 +36,10 @@ export function EditorClient() {
       if (!project) { s.clearImage(); return; }
       if (s.projectId !== project && !(await openProject(project))) { if (!cancelled) setFailed(true); return; }
       if (preset && !cancelled) {
-        const p = [...STARTER_PRESETS, ...useLibrary.getState().presets].find((x) => x.id === preset);
+        const premium = await fetch('/api/razorpay/access', { cache: 'no-store' }).then((response) => response.json() as Promise<{ active?: boolean }>).then((result) => !!result.active).catch(() => false);
+        const p = [...STARTER_PRESETS, ...(premium ? PREMIUM_PRESETS : []), ...useLibrary.getState().presets].find((x) => x.id === preset);
         if (p) useEditor.getState().applyPreset(p.name, p.recipe);
-        router.replace(`/editor?project=${project}`);
+        router.replace(p ? `/editor?project=${project}` : '/pricing');
       }
     })();
     return () => { cancelled = true; };

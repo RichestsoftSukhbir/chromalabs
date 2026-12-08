@@ -1,9 +1,8 @@
 import type { MetadataRoute } from 'next';
-import { appOrigin } from '@/lib/auth/config';
+import { publicOrigin } from '@/lib/auth/config';
 
 export default function robots(): MetadataRoute.Robots {
-  const origin = appOrigin();
-  if (!origin?.startsWith('https://')) return { rules: { userAgent: '*', disallow: '/' } };
+  const origin = publicOrigin();
 
   return {
     rules: { userAgent: '*', allow: '/', disallow: ['/api/', '/account', '/projects'] },
