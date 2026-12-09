@@ -114,7 +114,7 @@ export async function POST(request: NextRequest, { params }: RouteContext<'/api/
 
 export async function GET(request: NextRequest, { params }: RouteContext<'/api/billing/[action]'>) {
   const { action } = await params;
-  if (action !== 'complete' && action !== 'adfree-complete' && action !== 'preset' && action !== 'export-profiles' && action !== 'contact-sheet' && action !== 'smart-grade') return new Response(null, { status: 404 });
+  if (action !== 'complete' && action !== 'adfree-complete' && action !== 'preset' && action !== 'export-profiles' && action !== 'contact-sheet' && action !== 'smart-grade' && action !== 'pro') return new Response(null, { status: 404 });
   const config = billingConfig();
   if (action === 'adfree-complete') {
     if (!config?.adFreePriceId) return go(request.nextUrl.origin, '/pricing?billing=unavailable');
@@ -138,6 +138,9 @@ export async function GET(request: NextRequest, { params }: RouteContext<'/api/b
     } catch {
       return go(config.origin, '/pricing?billing=unavailable');
     }
+  }
+  if (action === 'pro') {
+    return Response.json({ pro: await hasProAccess() }, { headers: { 'Cache-Control': 'private, no-store' } });
   }
   if (action === 'export-profiles' || action === 'contact-sheet' || action === 'smart-grade') {
     if (!(await hasProAccess())) return new Response(null, { status: 403 });

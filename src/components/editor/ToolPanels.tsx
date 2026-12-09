@@ -11,6 +11,8 @@ import {
 } from '@/lib/recipe/recipe';
 import { applyAutoStraighten, applyDustDetection } from '@/lib/editor-actions';
 import { newId } from '@/lib/storage';
+import { useState } from 'react';
+import { toast } from '@/components/ui/Toast';
 
 const live = (fn: Parameters<ReturnType<typeof useEditor.getState>['live']>[0]) => useEditor.getState().live(fn);
 const commit = (label: string) => useEditor.getState().commit(label);
@@ -142,6 +144,50 @@ const MASK_KINDS: { kind: MaskKind; label: string; icon: IconName }[] = [
   { kind: 'color', label: 'Color range', icon: 'colorRange' },
   { kind: 'all', label: 'Whole image', icon: 'frame' },
 ];
+const SMART_KINDS: { kind: MaskKind; label: string; icon: IconName }[] = [
+  { kind: 'subject', label: 'Subject', icon: 'subject' },
+  { kind: 'sky', label: 'Sky', icon: 'sky' },
+  { kind: 'background', label: 'Background', icon: 'inverse' },
+];
+
+/** Finds the subject or sky in the original photo and stores it as mask coverage. */
+async function smartRaster(kind: MaskKind): Promise<Mask['raster'] | null> {
+  const image = useEditor.getState().image;
+  if (!image) return null;
+  const { selectSky, selectSubject } = await import('@/lib/vision');
+  const { encodeCoverage } = await import('@/lib/engine/masks');
+  const src = image as CanvasImageSource & { width: number; height: number };
+  const k = Math.min(1, 384 / Math.max(src.width, src.height));
+  const w = Math.max(8, Math.round(src.width * k)), h = Math.max(8, Math.round(src.height * k));
+  // detection runs at a larger size for cleaner edges, coverage is stored small
+  const kd = Math.min(1, 900 / Math.max(src.width, src.height));
+  const dw = Math.round(src.width * kd), dh = Math.round(src.height * kd);
+  const c = document.createElement('canvas');
+  c.width = dw; c.height = dh;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(src, 0, 0, dw, dh);
+  const img = { data: g.getImageData(0, 0, dw, dh).data, width: dw, height: dh };
+  const { usePro } = await import('@/lib/billing/use-pro');
+  const classic = () => selectSubject(img, { quality: usePro.getState().status === 'pro' ? 'high' : 'basic' });
+  let found;
+  if (kind === 'sky') found = selectSky(img);
+  else {
+    // the on-device cutout model, when it was switched on in Compose; otherwise the standard detector
+    const { modelChoice, segmentForeground } = await import('@/lib/segment');
+    found = modelChoice() === 'on' ? await segmentForeground(img).catch(classic) : classic();
+  }
+  const { resizeMask } = await import('@/lib/vision');
+  const small = resizeMask(found, w, h);
+  const bytes = new Uint8Array(w * h);
+  let any = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    const v = kind === 'background' ? 1 - small.data[i] : small.data[i];
+    bytes[i] = Math.round(Math.max(0, Math.min(1, v)) * 255);
+    if (bytes[i] > 128) any++;
+  }
+  if (any < bytes.length * 0.005) return null;
+  return { id: newId(), w, h, data: encodeCoverage(bytes) };
+}
 
 const ADJ_LABEL: Record<keyof MaskAdjust, string> = {
   exposure: 'Exposure', contrast: 'Contrast', highlights: 'Highlights', shadows: 'Shadows', whites: 'Whites', blacks: 'Blacks',
@@ -159,10 +205,18 @@ export function MaskPanel() {
   const brush = useEditor((s) => s.brush);
   const active = masks.find((m) => m.id === activeId) ?? null;
 
-  const add = (kind: MaskKind) => {
+  const [finding, setFinding] = useState<MaskKind | null>(null);
+  const add = async (kind: MaskKind) => {
     if (masks.length >= MAX_MASKS) return;
+    let raster: Mask['raster'] | null = null;
+    if (kind === 'subject' || kind === 'sky' || kind === 'background') {
+      setFinding(kind);
+      await new Promise((r) => setTimeout(r, 30));
+      try { raster = await smartRaster(kind); } finally { setFinding(null); }
+      if (!raster) { toast(kind === 'sky' ? 'No sky was found in this photo.' : 'No clear subject was found. Try a brush mask.'); return; }
+    }
     const id = newId();
-    live((r) => { r.masks.push(newMask(kind, id, r.masks.length + 1)); });
+    live((r) => { const m = newMask(kind, id, r.masks.length + 1); if (raster) m.raster = raster; r.masks.push(m); });
     commit(`Add ${kind} mask`);
     useEditor.getState().setActiveMask(id);
     useEditor.getState().setShowMask(true);
@@ -178,8 +232,16 @@ export function MaskPanel() {
         <div className="grp-label">New mask {masks.length >= MAX_MASKS && <span className="muted">· limit of {MAX_MASKS} reached</span>}</div>
         <div className="mask-add">
           {MASK_KINDS.map((k) => (
-            <button key={k.kind} type="button" className="mask-add-btn" disabled={masks.length >= MAX_MASKS} onClick={() => add(k.kind)}>
+            <button key={k.kind} type="button" className="mask-add-btn" disabled={masks.length >= MAX_MASKS} onClick={() => void add(k.kind)}>
               <Icon name={k.icon} size={18} /><span>{k.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="grp-label">Detected</div>
+        <div className="mask-add">
+          {SMART_KINDS.map((k) => (
+            <button key={k.kind} type="button" className="mask-add-btn" disabled={masks.length >= MAX_MASKS || !!finding} aria-busy={finding === k.kind} onClick={() => void add(k.kind)}>
+              <Icon name={k.icon} size={18} /><span>{finding === k.kind ? 'Finding…' : k.label}</span>
             </button>
           ))}
         </div>
@@ -191,7 +253,7 @@ export function MaskPanel() {
             {masks.map((m) => (
               <div key={m.id} className={`mask-row ${m.id === activeId ? 'is-active' : ''}`}>
                 <button type="button" className="mask-name" onClick={() => useEditor.getState().setActiveMask(m.id)}>
-                  <Icon name={MASK_KINDS.find((k) => k.kind === m.kind)?.icon ?? 'masks'} size={14} />{m.name}
+                  <Icon name={[...MASK_KINDS, ...SMART_KINDS].find((k) => k.kind === m.kind)?.icon ?? 'masks'} size={14} />{m.name}
                 </button>
                 <button type="button" className="icon-btn icon-btn-sm" aria-label={m.visible ? `Hide ${m.name}` : `Show ${m.name}`} aria-pressed={!m.visible}
                   onClick={() => { updateMask(m.id, (x) => { x.visible = !x.visible; }); commit('Toggle mask'); }}><Icon name={m.visible ? 'eye' : 'eyeSlash'} size={14} /></button>
@@ -210,10 +272,10 @@ export function MaskPanel() {
                 <button type="button" className="chip chip-sm" aria-pressed={active.invert} onClick={() => { updateMask(active.id, (m) => { m.invert = !m.invert; }); commit('Invert mask'); }}>Invert</button>
               </span>
             </div>
-            {(active.kind === 'brush' || active.kind === 'linear' || active.kind === 'radial') && (
+            {(active.kind === 'brush' || active.kind === 'linear' || active.kind === 'radial' || !!active.raster) && (
               <>
                 <Segmented label="Brush mode" value={brush.erase ? 'erase' : 'add'} onChange={(v) => useEditor.getState().setBrush({ erase: v === 'erase' })}
-                  options={[{ value: 'add', label: active.kind === 'brush' ? 'Paint' : 'Paint (brush only)' }, { value: 'erase', label: 'Erase' }]} />
+                  options={[{ value: 'add', label: active.kind === 'brush' || active.raster ? 'Paint' : 'Paint (brush only)' }, { value: 'erase', label: 'Erase' }]} />
                 <Slider label="Brush size" value={Math.round(brush.size * 1000) / 10} min={0.5} max={30} step={0.1} digits={1} signed={false} track="start" onChange={(v) => useEditor.getState().setBrush({ size: v / 100 })} />
                 <Slider label="Brush feather" value={brush.feather} min={0} max={100} signed={false} track="start" onChange={(v) => useEditor.getState().setBrush({ feather: v })} />
                 <Slider label="Brush flow" value={brush.flow} min={1} max={100} def={80} signed={false} track="start" onChange={(v) => useEditor.getState().setBrush({ flow: v })} />

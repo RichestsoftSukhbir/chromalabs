@@ -8,7 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const origin = publicOrigin();
 
   const paths = [
-    '/', '/learn', '/practice', '/presets', '/tools', '/lightroom-alternative', '/pricing', '/labs', '/support', '/terms', '/privacy',
+    '/', '/compose', '/learn', '/practice', '/presets', '/tools', '/lightroom-alternative', '/pricing', '/labs', '/support', '/terms', '/privacy',
     ...tools.map(({ slug }) => `/tools/${slug}`),
     ...UNITS.map(({ id }) => `/learn/${id}`),
     ...EXERCISES.map(({ id }) => `/practice/${id}`),

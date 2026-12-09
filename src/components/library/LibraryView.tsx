@@ -236,6 +236,7 @@ export function LibraryView({ onOpenMatched }: { onOpenMatched: (original: File,
         <nav className="modules" aria-label="Modules">
           <span className="module is-active" aria-current="page">Library</span>
           <button type="button" className="module" disabled={!primary} onClick={() => primary && open(primary.id)}>Develop</button>
+          <Link className="module" href="/compose">Compose</Link>
         </nav>
         <div className="lib-search">
           <Icon name="search" size={14} />

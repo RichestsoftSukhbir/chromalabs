@@ -308,7 +308,7 @@ export class Engine {
     const adjA = new Float32Array(32), adjB = new Float32Array(32), adjC = new Float32Array(32);
     const masks = r.masks.slice(0, 8);
     masks.forEach((m, i) => {
-      const shape = m.kind === 'brush' ? 1 : m.kind === 'linear' ? 2 : m.kind === 'radial' ? 3 : 0;
+      const shape = m.kind === 'brush' || m.raster ? 1 : m.kind === 'linear' ? 2 : m.kind === 'radial' ? 3 : 0;
       meta.set([shape, m.invert ? 1 : 0, m.opacity / 100, m.visible ? 1 : 0], i * 4);
       if (m.kind === 'linear') geo.set([m.linear.x0, m.linear.y0, m.linear.x1, m.linear.y1], i * 4);
       if (m.kind === 'radial') geo.set([m.radial.cx, m.radial.cy, m.radial.rx, m.radial.ry], i * 4);

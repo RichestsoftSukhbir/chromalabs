@@ -10,6 +10,7 @@ import { CurveEditor } from './CurveEditor';
 import { ColorWheel } from './ColorWheel';
 import { Scopes } from './Scopes';
 import { EditCoach } from './EditCoach';
+import { GradeBrain } from './GradeBrain';
 import { ReferenceMatch, type ReferenceRequest } from './ReferenceMatch';
 import { SmartGrade } from './SmartGrade';
 import { CropPanel, HealPanel, MaskPanel } from './ToolPanels';
@@ -382,6 +383,7 @@ export function DevelopPanel({ guided, reference }: { guided: boolean; reference
         {tool === 'heal' && <HealPanel />}
         {tool === 'mask' && <MaskPanel />}
         {tool === 'none' && <>
+          {!guided && !restricted && <GradeBrain />}
           {!guided && !restricted && <EditCoach />}
           {!guided && !restricted && <SmartGrade />}
           {!guided && !restricted && <ReferenceMatch key={projectId} initialReference={reference} />}

@@ -25,6 +25,16 @@ export const ICONS = {
   zoomIn: 'magnifying-glass-plus', zoomOut: 'magnifying-glass-minus', fit: 'corners-out', fullscreen: 'arrows-out', lessonCard: 'cards', quiz: 'question', task: 'pencil-ruler',
   assignment: 'upload-simple', streak: 'fire', xp: 'lightning', lockKey: 'lock-key', medal: 'medal', heart: 'heart', close: 'x-circle', search: 'magnifying-glass',
   dust: 'sparkle', redeye: 'eye-closed', clone: 'stamp', settings: 'gear-six', print: 'printer', map: 'map-pin', calendar: 'calendar-blank', person: 'user',
+  // compose
+  move: 'arrows-out-cardinal', marquee: 'selection', lasso: 'lasso', polygon: 'polygon', quickSelect: 'selection-plus', spotHeal: 'bandaids',
+  remove: 'eraser', pencil: 'pencil-simple', eraser: 'eraser', bucket: 'paint-bucket', sharpen: 'triangle', smudge: 'hand-pointing', dodge: 'circle-half-tilt',
+  burn: 'fire-simple', sponge: 'drop-half-bottom', text: 'text-t', rect: 'rectangle', ellipse: 'circle', line: 'line-segment', hand: 'hand', zoomTool: 'magnifying-glass',
+  layers: 'stack-simple', layer: 'square', link: 'link', unlock: 'lock-simple-open', newLayer: 'plus-square', swap: 'arrows-left-right', defaultColors: 'square-half',
+  alignLeft: 'text-align-left', alignCenter: 'text-align-center', alignRight: 'text-align-right', bold: 'text-b', italic: 'text-italic', subject: 'user-focus', sky: 'cloud-sun',
+  inverse: 'selection-inverse', upscale: 'arrows-out', crown: 'crown-simple', mountains: 'mountains', transform: 'bounding-box', exposure: 'plus-minus', levels: 'chart-bar-horizontal',
+  vibrance: 'drop-simple', hue: 'rainbow', balance: 'scales', bw: 'circle-half', photoFilter: 'camera-plus', invert: 'swap', posterize: 'stairs', threshold: 'square-half',
+  gradientMap: 'gradient', selective: 'eyedropper-sample', fx: 'sparkle', clip: 'arrow-elbow-down-right', adjustLayer: 'circle-half-tilt', brain: 'brain', newFile: 'file-plus',
+  save: 'floppy-disk', image: 'image', pen: 'pen-nib', navigator: 'compass', ruler: 'ruler', fileImage: 'file-image', panel: 'sidebar-simple', focus: 'crosshair', face: 'smiley', stack: 'stack', chevronDown: 'caret-down',
 };
 
 const out = {};

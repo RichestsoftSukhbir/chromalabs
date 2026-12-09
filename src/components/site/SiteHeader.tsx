@@ -11,6 +11,7 @@ import { toolGroups, tools } from '@/content/tools';
 
 const NAV = [
   { href: '/editor', label: 'Studio' },
+  { href: '/compose', label: 'Compose' },
   { href: '/presets', label: 'Presets' },
   { href: '/learn', label: 'Academy' },
   { href: '/practice', label: 'Practice' },

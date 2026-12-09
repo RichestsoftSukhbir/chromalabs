@@ -17,10 +17,15 @@ export const FREE_FEATURES = [
   'Local photo library, albums, and comparison views',
   'Full-resolution and batch export',
   'Photo utilities, starter presets, and the core Academy',
+  'Compose layered editor: layers, masks, adjustment layers, filters, healing, type, and PSD files',
 ];
 
 export const PRO_FEATURES = [
   'Smart Grade: adaptive local correction and intent-based looks',
+  'Style memory: grading suggestions learned from your own edits',
+  'High-detail subject, sky, and background detection (free users get the standard version)',
+  'Content-aware fill, the Remove brush, and background removal',
+  'Sky replacement, depth blur, skin smoothing, denoise, and super zoom',
   'Delivery profiles and saved export recipes',
   'Numbered contact sheets for up to 36 edits',
   'Three downloadable grades for Studio',
@@ -36,6 +41,11 @@ export const CREATOR_FEATURES = [
 export const PLAN_COMPARISON = [
   { feature: 'Smart Grade color correction', free: '—', pro: 'Adaptive local analysis and intent looks', creator: 'All Pro tools' },
   { feature: 'Local Library, RAW editor, curves, and masks', free: 'Included', pro: 'Included', creator: 'Included in the planned tier' },
+  { feature: 'Compose layered editor and PSD files', free: 'Included', pro: 'Included', creator: 'Included in the planned tier' },
+  { feature: 'Grade suggestions', free: 'Scene-aware suggestions with reasons', pro: 'Plus style memory from your own edits', creator: 'All Pro tools' },
+  { feature: 'Automatic selections and masks', free: 'Select subject, sky, skin, focus area, object selection, and remove background', pro: 'High-detail versions with finer edges', creator: 'All Pro tools' },
+  { feature: 'Content-aware tools', free: 'Spot healing up to 160 px', pro: 'Content-aware fill, Remove brush, and background removal', creator: 'All Pro tools' },
+  { feature: 'Smart filters', free: '—', pro: 'Sky replacement, depth blur, skin smoothing, denoise, and super zoom', creator: 'All Pro tools' },
   { feature: 'Full-resolution and batch export', free: 'Manual controls', pro: 'Delivery profiles and saved recipes', creator: 'All Pro export tools' },
   { feature: 'Numbered contact sheets', free: '—', pro: 'Up to 36 edits per sheet', creator: 'All Pro export tools' },
   { feature: 'Resize, exposure, palette, and XMP tools', free: 'Included', pro: 'Included', creator: 'Included in the planned tier' },

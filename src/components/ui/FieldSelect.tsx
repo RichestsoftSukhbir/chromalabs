@@ -15,7 +15,7 @@ export function FieldSelect<T extends string>({ label, value, onChange, options,
   const trigger = useRef<HTMLButtonElement>(null);
   const [container, setContainer] = useState<HTMLElement | null>(null);
   return (
-    <Select.Root onOpenChange={(open) => { if (open) setContainer(trigger.current?.closest<HTMLElement>('dialog, .slideshow') ?? null); }} value={value} items={options} disabled={disabled} modal={false} onValueChange={(next) => { if (next !== null) onChange(next); }}>
+    <Select.Root onOpenChange={(open) => { if (open) setContainer(trigger.current?.closest<HTMLElement>('dialog, .slideshow, [data-app-modal]') ?? null); }} value={value} items={options} disabled={disabled} modal={false} onValueChange={(next) => { if (next !== null) onChange(next); }}>
       <Select.Trigger ref={trigger} id={id} aria-label={label} className="field-select">
         <Select.Value className="field-select-value" />
         <Select.Icon><ChevronDown size={13} /></Select.Icon>

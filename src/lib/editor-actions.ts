@@ -7,6 +7,7 @@ import { loadScene, getScene } from '@/lib/scenes';
 import { Engine, type ImageSource } from '@/lib/engine/engine';
 import { autoStraighten, autoTone, dHash, detectDust, exposureFusion, sharpness, type Pixels } from '@/lib/analysis';
 import { decodeRaw, isRawName } from '@/lib/raw';
+import { sceneFeatures } from '@/lib/brain';
 import { readMeta } from '@/lib/exif';
 import * as storage from '@/lib/storage';
 
@@ -75,7 +76,7 @@ export async function importFiles(files: File[], onProgress?: (done: number, tot
         width: bmp.width, height: bmp.height, recipe: defaultRecipe(), snapshots: [], thumbnail: thumbFrom(bmp),
         engineVersion: ENGINE_VERSION, createdAt: now, updatedAt: now,
         rating: 0, flag: null, label: null, keywords: [], meta, fileSize: file.size, raw,
-        dhash: dHash(small), sharpness: sharpness(samplePixels(bmp, 512)),
+        dhash: dHash(small), sharpness: sharpness(samplePixels(bmp, 512)), features: sceneFeatures(small),
       });
       bmp.close();
       ids.push(id);
@@ -175,6 +176,7 @@ export async function saveProjectNow() {
     recipe: cloneRecipe(s.recipe),
     snapshots: s.snapshots,
     thumbnail: graded() ?? existing.thumbnail,
+    features: existing.features ?? sceneFeatures({ data: s.source.sample.data, width: s.source.sample.width, height: s.source.sample.height }),
     engineVersion: ENGINE_VERSION,
     updatedAt: Date.now(),
   }).catch(() => undefined);
@@ -343,3 +345,15 @@ export function download(blob: Blob, name: string) {
 }
 
 export const slug = (s: string) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'chromalab';
+
+/** Renders the current edit at full size and opens it in Compose as a layered document. */
+export async function sendToCompose(): Promise<boolean> {
+  const s = useEditor.getState();
+  const engine = s.engine;
+  if (!engine || !s.image) return false;
+  engine.setRecipe(s.recipe);
+  const canvas = await engine.renderToCanvas(engine.outWidth, engine.outHeight);
+  const [{ docFromImage }, { setPending }] = await Promise.all([import('@/lib/compose/doc'), import('@/lib/compose/files')]);
+  setPending(docFromImage(s.name || 'Photo', canvas));
+  return true;
+}

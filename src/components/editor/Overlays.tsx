@@ -165,7 +165,7 @@ export function MaskOverlay({ geo, toSource }: { geo: Geo; toSource: ToSource })
   const { toScreen, pxPerSrc, longEdge, source } = useMapper(geo);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const mask = masks.find((m) => m.id === activeId);
-  const painting = !!mask && (mask.kind === 'brush' || brush.erase);
+  const painting = !!mask && (mask.kind === 'brush' || !!mask.raster || brush.erase);
   const ox = geo.left, oy = geo.top;
 
   const paint = (e: React.PointerEvent) => {

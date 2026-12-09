@@ -47,38 +47,43 @@ function transferCurve(source: number[], reference: number[]): Curve {
   return centers;
 }
 
-/** Fit editable RGB point curves from broad percentile differences between two photos. */
+/**
+ * Fit editable RGB point curves from broad percentile differences between two photos.
+ * The change splits into a part shared by all channels (light) and the rest (color),
+ * so tone and color can be matched by different amounts.
+ */
 export function buildReferenceMatch(original: Pixels, reference: Pixels, recipe: Recipe) {
   const source = channelDistributions(original);
   const target = channelDistributions(reference);
-  const maps = channels.flatMap((channel, index) => {
-    if (source[index].every((value, point) => value === target[index][point])) return [];
-    const transfer = transferCurve(source[index], target[index]);
-    const previous = recipe.curves[channel];
-    const grade = evalCurve(transfer);
-    const at = evalCurve(previous);
-    const points = new Set([0, 1, ...previous.map(([x]) => x)]);
-    if (isIdentity(previous)) {
-      for (const [x] of transfer) points.add(x);
-    }
-    for (let i = 1; i < 17 && points.size < 32; i++) points.add(i / 17);
-    const samples = [...points].sort((a, b) => a - b).map((x) => {
-      const base = clamp(at(x));
-      return { x, base, target: clamp(grade(base)) };
-    });
-    return [{ channel, samples }];
+  const changed = channels.some((_, index) => source[index].some((value, point) => value !== target[index][point]));
+  const transfers = channels.map((_, index) => evalCurve(transferCurve(source[index], target[index])));
+  const points = new Set<number>([0, 1]);
+  for (const channel of channels) for (const [x] of recipe.curves[channel]) points.add(x);
+  if (channels.every((channel) => isIdentity(recipe.curves[channel]))) {
+    for (let index = 0; index < 3; index++) for (const [x] of transferCurve(source[index], target[index])) points.add(x);
+  }
+  for (let i = 1; i < 17 && points.size < 32; i++) points.add(i / 17);
+  const xs = [...points].sort((a, b) => a - b);
+  const samples = xs.map((x) => {
+    const base = channels.map((channel) => clamp(evalCurve(recipe.curves[channel])(x)));
+    const delta = base.map((value, index) => clamp(transfers[index](value)) - value);
+    const common = (delta[0] + delta[1] + delta[2]) / 3;
+    return { x, base, delta, common };
   });
 
+  function atMix(light: number, color: number): Recipe {
+    const l = clamp(light / 100), c = clamp(color / 100);
+    if ((!l && !c) || !changed) return recipe;
+    const curves = { ...recipe.curves };
+    channels.forEach((channel, index) => {
+      curves[channel] = samples.map(({ x, base, delta, common }) => [x, clamp(base[index] + common * l + (delta[index] - common) * c)] as CurvePoint);
+    });
+    return { ...recipe, curves };
+  }
+
   return {
-    changed: maps.length > 0,
-    atStrength(strength: number): Recipe {
-      const amount = clamp(strength / 100);
-      if (!amount || !maps.length) return recipe;
-      const curves = { ...recipe.curves };
-      for (const { channel, samples } of maps) {
-        curves[channel] = samples.map(({ x, base, target }) => [x, base + (target - base) * amount]);
-      }
-      return { ...recipe, curves };
-    },
+    changed,
+    atStrength(strength: number): Recipe { return atMix(strength, strength); },
+    atMix,
   };
 }

@@ -3,6 +3,7 @@
 import { Hint } from '@/components/ui/Hint';
 import './studio.css';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ChevronLeft, Maximize2, Minimize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
@@ -17,9 +18,10 @@ import { ExportDialog } from './ExportDialog';
 import { Filmstrip } from './Filmstrip';
 import { SettingsDialog } from './SettingsDialog';
 import { Toaster, toast } from '@/components/ui/Toast';
+import { ProUpsell } from '@/components/ui/ProGate';
 import { toolAllowed, useEditor, usePrefs, type CompareMode, type LeftTab, type Sheet } from '@/store/editor';
 import { canRedo, canUndo } from '@/lib/recipe/history';
-import { saveProjectNow, ACCEPT_ATTR } from '@/lib/editor-actions';
+import { saveProjectNow, sendToCompose, ACCEPT_ATTR } from '@/lib/editor-actions';
 import { cloneRecipe } from '@/lib/recipe/recipe';
 
 type Props = {
@@ -116,6 +118,7 @@ export function Studio({ mode = 'free', task, libraryTabs, empty, title, actions
           onConfirm={(groups) => { usePrefs.getState().setClipboard({ recipe: cloneRecipe(useEditor.getState().recipe), groups }); setSettingsDialog(null); toast('Settings copied. Paste with Ctrl Shift V, or sync from the Library'); }} />
       )}
       <Toaster />
+      <ProUpsell />
     </div>
   );
 }
@@ -132,6 +135,7 @@ function Topbar({ title, actions, guided, onOpen, onExport, onCopy, focusMode, o
   const projectId = useEditor((s) => s.projectId);
   const clipboard = usePrefs((s) => s.clipboard);
   const showFilmstrip = usePrefs((s) => s.showFilmstrip);
+  const router = useRouter();
 
   return (
     <header className="topbar develop-topbar">
@@ -143,6 +147,8 @@ function Topbar({ title, actions, guided, onOpen, onExport, onCopy, focusMode, o
         <nav className="modules" aria-label="Modules">
           <Link href="/editor?view=library" className="module" onClick={() => { void saveProjectNow(); }}><ChevronLeft size={15} className="mobile-back-icon" />Library</Link>
           <span className="module is-active" aria-current="page">Develop</span>
+          <button type="button" className="module hide-sm" disabled={!hasImage} title="Open this edit as a layered document"
+            onClick={async () => { await saveProjectNow(); if (await sendToCompose()) router.push('/compose'); }}>Compose</button>
         </nav>
       )}
       <div className="doc">

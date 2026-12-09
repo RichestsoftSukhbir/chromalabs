@@ -24,6 +24,8 @@ export function ReferenceMatch({ initialReference }: { initialReference?: Refere
   const [reference, setReference] = useState<Reference | null>(null);
   const [match, setMatch] = useState<Match | null>(null);
   const [strength, setStrength] = useState(100);
+  const [color, setColor] = useState(100);
+  const [library, setLibrary] = useState<{ id: string; name: string; thumbnail: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -68,8 +70,8 @@ export function ReferenceMatch({ initialReference }: { initialReference?: Refere
       const result = buildReferenceMatch({ data: px, width: w, height: h }, sample.pixels, recipe);
       setMatch({ source, base: recipe, result });
       setError('');
-      setStatus(result.changed ? 'Match ready. Adjust the strength, then apply it to your photo.' : 'The reference and original already have similar color and tone.');
-      if (result.changed && amount) previewRecipe(result.atStrength(amount));
+      setStatus(result.changed ? 'Match ready. Set how much light and color to take, then apply it.' : 'The reference and original already have similar color and tone.');
+      if (result.changed && amount) previewRecipe(result.atMix(amount, amount));
     } catch (failure) {
       setMatch(null);
       setStatus('');
@@ -118,17 +120,30 @@ export function ReferenceMatch({ initialReference }: { initialReference?: Refere
 
   const showing = Boolean(current && preview && preview === matchPreview);
 
-  function show(amount: number) {
+  function show(light: number, tint: number) {
     if (!current || !match.result.changed) return;
-    if (!amount) { stopPreview(); return; }
-    previewRecipe(match.result.atStrength(amount));
+    if (!light && !tint) { stopPreview(); return; }
+    previewRecipe(match.result.atMix(light, tint));
+  }
+
+  async function openLibrary() {
+    if (library) { setLibrary(null); return; }
+    const { listProjects } = await import('@/lib/storage');
+    const own = useEditor.getState().projectId;
+    setLibrary((await listProjects()).filter((p) => p.id !== own && p.thumbnail).slice(0, 24).map((p) => ({ id: p.id, name: p.name, thumbnail: p.thumbnail! })));
+  }
+
+  async function fromLibrary(item: { name: string; thumbnail: string }) {
+    setLibrary(null);
+    const blob = await (await fetch(item.thumbnail)).blob();
+    await load(new File([blob], `${item.name}.jpg`, { type: blob.type || 'image/jpeg' }), strength);
   }
 
   function apply() {
     const editor = useEditor.getState();
-    if (!match || !strength || editor.source !== match.source || editor.recipe !== match.base || editor.restriction) return;
+    if (!match || (!strength && !color) || editor.source !== match.source || editor.recipe !== match.base || editor.restriction) return;
     stopPreview();
-    editor.replace(match.result.atStrength(strength), 'Match reference photo');
+    editor.replace(match.result.atMix(strength, color), 'Match reference photo');
     setMatch(null);
     setStatus('Reference grade applied. Fine-tune it in Tone Curve or undo it in History.');
   }
@@ -136,28 +151,39 @@ export function ReferenceMatch({ initialReference }: { initialReference?: Refere
   return <section className="edit-coach reference-match" aria-label="Reference match" aria-busy={busy}>
     <header className="edit-coach-head">
       <h2><Images aria-hidden="true" size={15} />Reference match</h2>
-      <Button type="button" variant="outline" size="sm" disabled={!engine || busy} onClick={() => input.current?.click()}>
-        {reference ? 'Replace reference' : 'Choose reference'}
-      </Button>
+      <span className="reference-match-pick">
+        <Button type="button" variant="ghost" size="sm" disabled={!engine || busy} aria-expanded={!!library} onClick={() => void openLibrary()}>Library</Button>
+        <Button type="button" variant="outline" size="sm" disabled={!engine || busy} onClick={() => input.current?.click()}>
+          {reference ? 'Replace' : 'Choose file'}
+        </Button>
+      </span>
     </header>
+    {library && (library.length
+      ? <ul className="reference-library" aria-label="Use one of your edited photos as the reference">
+        {library.map((item) => <li key={item.id}><button type="button" title={item.name} aria-label={`Match ${item.name}`} onClick={() => void fromLibrary(item)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- stored thumbnail data URL */}
+          <img src={item.thumbnail} alt="" /></button></li>)}
+      </ul>
+      : <p>Edit more photos to reuse their look here.</p>)}
     <input ref={input} type="file" accept={ACCEPT_ATTR} hidden aria-label="Reference photo"
       onChange={(event) => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = '';
         if (file) void load(file, strength);
       }} />
-    {!reference && !busy && <p>Match the open photo’s tone and color to a reference image. Both photos stay on this device.</p>}
+    {!reference && !busy && !library && <p>Match the open photo’s tone and color to a reference image, or to another photo you have graded. Light and color can be matched separately. Everything stays on this device.</p>}
     {busy && <p role="status">Analyzing the reference…</p>}
     {reference && <div className="reference-match-photo" data-clarity-mask="True">
       <LocalImagePreview file={reference.thumbnail} alt="Selected reference" />
       <div><strong>Reference</strong><p>{reference.name}</p></div>
     </div>}
     {current && match.result.changed && <>
-      <RangeField label="Match strength" min={0} max={100} value={strength} suffix="%" onChange={(value) => { setStrength(value); show(value); }} />
+      <RangeField label="Match light" min={0} max={100} value={strength} suffix="%" onChange={(value) => { setStrength(value); show(value, color); }} />
+      <RangeField label="Match color" min={0} max={100} value={color} suffix="%" onChange={(value) => { setColor(value); show(strength, value); }} />
       <div className="edit-coach-actions">
         <Button type="button" variant="outline" size="sm" aria-pressed={showing}
-          onClick={() => showing ? stopPreview() : show(strength)}>{showing ? 'Show original edit' : 'Preview match'}</Button>
-        <Button type="button" size="sm" disabled={!strength} onClick={apply}>Apply match</Button>
+          onClick={() => showing ? stopPreview() : show(strength, color)}>{showing ? 'Show original edit' : 'Preview match'}</Button>
+        <Button type="button" size="sm" disabled={!strength && !color} onClick={apply}>Apply match</Button>
       </div>
     </>}
     {reference && !current && <Button type="button" variant="outline" size="sm" disabled={!engine || busy} onClick={() => analyze(reference, strength)}>Match current edit</Button>}

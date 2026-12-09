@@ -38,6 +38,8 @@ export type ProjectRecord = {
   /** variance of the Laplacian on a small greyscale copy; higher is sharper */
   sharpness?: number;
   raw?: boolean;
+  /** scene features of the original (see lib/brain.ts), used for style memory */
+  features?: number[];
 };
 
 const DB = 'chromalab';

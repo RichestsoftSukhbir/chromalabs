@@ -30,7 +30,9 @@ export const MASK_ADJUST_KEYS = ['exposure', 'contrast', 'highlights', 'shadows'
 
 /** Brush stroke in source-image coordinates (0..1). size and feather are fractions of the long edge. */
 export type Stroke = { pts: number[]; size: number; feather: number; flow: number; erase: boolean };
-export type MaskKind = 'brush' | 'linear' | 'radial' | 'luminance' | 'color' | 'all';
+export type MaskKind = 'brush' | 'linear' | 'radial' | 'luminance' | 'color' | 'all' | 'subject' | 'sky' | 'background';
+/** Coverage computed from the photo (subject, sky), one byte per cell, base64. */
+export type MaskRaster = { id: string; w: number; h: number; data: string };
 export type MaskRange = { kind: 'none' | 'luminance' | 'color'; lo: number; hi: number; smooth: number; hue: number; hueRange: number; satMin: number };
 export type Mask = {
   id: string;
@@ -46,6 +48,7 @@ export type Mask = {
   range: MaskRange;
   strokes: Stroke[];
   adjust: MaskAdjust;
+  raster?: MaskRaster;
 };
 
 export type SpotKind = 'heal' | 'clone' | 'redeye';
@@ -162,7 +165,7 @@ export const defaultMaskAdjust = (): MaskAdjust => Object.fromEntries(MASK_ADJUS
 export const defaultRange = (): MaskRange => ({ kind: 'none', lo: 0, hi: 100, smooth: 20, hue: 0, hueRange: 30, satMin: 10 });
 
 export function newMask(kind: MaskKind, id: string, n: number): Mask {
-  const names: Record<MaskKind, string> = { brush: 'Brush', linear: 'Linear gradient', radial: 'Radial gradient', luminance: 'Luminance range', color: 'Color range', all: 'Whole image' };
+  const names: Record<MaskKind, string> = { brush: 'Brush', linear: 'Linear gradient', radial: 'Radial gradient', luminance: 'Luminance range', color: 'Color range', all: 'Whole image', subject: 'Subject', sky: 'Sky', background: 'Background' };
   return {
     id, name: `${names[kind]} ${n}`, kind, visible: true, invert: false, opacity: 100,
     linear: { x0: 0.5, y0: 0.15, x1: 0.5, y1: 0.55 },
@@ -208,7 +211,7 @@ const str = (v: unknown, max = 60) => (typeof v === 'string' ? v.slice(0, max) :
 function normalizeMask(raw: unknown, i: number): Mask | null {
   const m = obj(raw);
   if (!m) return null;
-  const kinds: MaskKind[] = ['brush', 'linear', 'radial', 'luminance', 'color', 'all'];
+  const kinds: MaskKind[] = ['brush', 'linear', 'radial', 'luminance', 'color', 'all', 'subject', 'sky', 'background'];
   const kind = kinds.includes(m.kind as MaskKind) ? (m.kind as MaskKind) : 'all';
   const base = newMask(kind, str(m.id, 40) || `mask-${i}`, i + 1);
   base.name = str(m.name) || base.name;
@@ -232,6 +235,11 @@ function normalizeMask(raw: unknown, i: number): Mask | null {
     if (pts.length < 2) return null;
     return { pts: pts.length % 2 ? pts.slice(0, -1) : pts, size: num(o.size, 0.05, 0.001, 1), feather: num(o.feather, 50, 0, 100), flow: num(o.flow, 100, 1, 100), erase: o.erase === true };
   }).filter((x): x is Stroke => !!x);
+  const ras = obj(m.raster);
+  if (ras && typeof ras.data === 'string' && /^[A-Za-z0-9+/=]*$/.test(ras.data)) {
+    const w = Math.round(num(ras.w, 0, 0, 512)), h = Math.round(num(ras.h, 0, 0, 512));
+    if (w > 0 && h > 0 && ras.data.length === Math.ceil(w * h / 3) * 4) base.raster = { id: str(ras.id, 40) || `r${i}`, w, h, data: ras.data };
+  }
   const a = obj(m.adjust);
   if (a) for (const k of MASK_ADJUST_KEYS) base.adjust[k] = k === 'exposure' ? num(a[k], 0, -4, 4) : num(a[k], 0, -100, 100);
   return base;

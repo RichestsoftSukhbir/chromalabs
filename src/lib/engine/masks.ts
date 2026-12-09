@@ -43,6 +43,29 @@ export function paintStrokes(g: CanvasRenderingContext2D, strokes: Stroke[], w: 
   g.globalCompositeOperation = 'source-over';
 }
 
+/** Upsamples a stored coverage raster smoothly into the mask canvas. */
+function drawRaster(g: CanvasRenderingContext2D, r: NonNullable<Mask['raster']>, w: number, h: number) {
+  const bytes = decodeCoverage(r.data, r.w * r.h);
+  const small = document.createElement('canvas');
+  small.width = r.w; small.height = r.h;
+  const img = new ImageData(r.w, r.h);
+  for (let i = 0; i < r.w * r.h; i++) { img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255; img.data[i * 4 + 3] = bytes[i]; }
+  small.getContext('2d')!.putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(small, 0, 0, w, h);
+}
+
+export function encodeCoverage(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+export function decodeCoverage(data: string, n: number): Uint8Array {
+  const s = atob(data), out = new Uint8Array(n);
+  for (let i = 0; i < n && i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
 export class MaskRasterizer {
   private keys: string[] = [];
   private size: [number, number] = [0, 0];
@@ -56,7 +79,7 @@ export class MaskRasterizer {
     if (typeof document === 'undefined') return null;
     const [w, h] = maskRasterSize(srcW, srcH);
     const sizeChanged = w !== this.size[0] || h !== this.size[1];
-    const keys = masks.map((m) => `${m.kind}|${JSON.stringify(m.strokes)}`);
+    const keys = masks.map((m) => `${m.kind}|${m.raster?.id ?? ''}|${JSON.stringify(m.strokes)}`);
     if (!sizeChanged && keys.length === this.keys.length && keys.every((k, i) => k === this.keys[i])) return null;
     this.size = [w, h];
     if (!this.canvas) this.canvas = document.createElement('canvas');
@@ -69,7 +92,8 @@ export class MaskRasterizer {
       if (!m) { channels.push(new Uint8ClampedArray(w * h)); continue; }
       if (!sizeChanged && keys[i] === this.keys[i] && this.channels[i]) { channels.push(this.channels[i]); continue; }
       g.clearRect(0, 0, w, h);
-      paintStrokes(g, m.strokes, w, h, m.kind === 'brush' ? 'coverage' : 'erase');
+      if (m.raster) drawRaster(g, m.raster, w, h);
+      paintStrokes(g, m.strokes, w, h, m.kind === 'brush' || m.raster ? 'coverage' : 'erase');
       const img = g.getImageData(0, 0, w, h).data;
       const ch = new Uint8ClampedArray(w * h);
       for (let p = 0; p < w * h; p++) ch[p] = img[p * 4 + 3];

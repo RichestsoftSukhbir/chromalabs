@@ -58,9 +58,33 @@ npm run icons     # regenerate the Phosphor icon subset after adding icon names
 - Calibration: shadow tint and red, green, blue primaries
 - Tools: crop and straighten (aspect presets, rotate, flip), heal/clone/red-eye with dust detection, masks (brush, linear, radial, luminance range, colour range; invert, overlay, up to 8)
 - Scopes: histogram, waveform, RGB parade, vectorscope with skin-tone line
+- Suggestions (the grading "brain"): reads the photo's scene from measurable features (sky, foliage, skin tones, brightness, range, colour cast, backlight, haze) and proposes grades that suit it, each with the reason and what it teaches. Style memory (Pro) blends the edits you made to your most similar photos.
+- Detected masks (Pro): Subject, Sky and Background, refinable with the mask brush
+- Reference match: match light and colour separately, from a file or from another photo you have graded
+- Compose button: opens the current edit as a layered document
 - Edit Coach checks the current render on-device for light, contrast, and color. Preview each proposed adjustment, apply the ones you want, and undo through History.
 - History, versions, presets with amount, favourites panel, copy and paste settings, filmstrip, split and side-by-side compare, and a desktop focus view
 - Export: JPEG, PNG, WebP, AVIF (when supported), TIFF; resize by edge, size or percentage; output sharpening; watermark; recipe and copyright embedded as XMP
+
+## Compose (`/compose`)
+
+A layered editor in the spirit of Photoshop, all on the device.
+
+- Home screen with recent documents (kept in IndexedDB), new-document presets, sample photos and drag and drop
+- Opens JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW and layered PSD; saves PSD (ag-psd) with layers, masks, blend modes, clipping and the common adjustment layers; exports JPEG, PNG and WebP at any scale
+- Layers: pixel, type, shape and 15 adjustment layers (Brightness/Contrast, Levels, Curves, Exposure, Vibrance, Hue/Saturation, Color Balance, Black & White, Photo Filter, Channel Mixer, Selective Color, Invert, Posterize, Threshold, Gradient Map); 17 blend modes, opacity, lock, masks, clipping masks, drop shadow, stroke and outer glow; merge, stamp, flatten
+- Tools: move with auto-select, rectangular and elliptical marquee, lasso, polygonal lasso, quick selection, magic wand, crop with ratios, eyedropper, spot healing, healing brush, Remove (Pro), clone stamp, brush, pencil, eraser, gradient, paint bucket, blur, sharpen, smudge, dodge, burn, sponge, type, rectangle, ellipse, line, hand, zoom; free transform with scale and rotate
+- Selections: add, subtract, intersect, feather, expand, contract, border, smooth, inverse, color range, load layer pixels; Subject, Sky, Skin and Focus Area (Pro)
+- Filters with live preview: Gaussian and motion blur, unsharp mask, high pass, add and reduce noise, median, find edges, emboss, oil paint, solarize, mosaic, vignette, clouds
+- Smart selections for everyone: select subject, sky, skin, focus area, object selection (draw a box) and remove background; Pro runs them in a high-detail mode
+- Smart tools (Pro): content-aware fill, the Remove brush, sky replacement, depth blur, skin smoothing, denoise, harmonize, match color, super zoom
+- Pen tool with curves (to selection, fill, stroke or shape layer), magic eraser, red eye, polygon and star shapes, rulers and guides
+- Panels: Navigator, Histogram, Info, Color, Swatches, Properties, Adjustments, Layers and History, each collapsible and switchable from Window; Tab hides them
+- Right-click menus on the canvas, layers and tools; Alt + right-drag sets brush size and hardness
+- Export As with a live preview and file size: PNG, JPEG, WebP, AVIF, GIF, TIFF, BMP, ICO, PDF, SVG and PSD, any size, matte and resampling; Quick export as PNG; layers to files (ZIP)
+- Image: auto tone, auto contrast, auto color, image size, canvas size, rotation, crop to selection, trim; full history panel; Photoshop shortcuts (Edit, Keyboard shortcuts lists them)
+
+The smart tools use classical computer vision in `src/lib/vision.ts` (colour statistics, edges, guided filtering and multi-scale PatchMatch), not AI models.
 
 ## Academy (`/learn`)
 
@@ -153,6 +177,9 @@ src/
   lib/recipe/          recipe schema v2, history, presets, explanations, XMP/.chroma files
   lib/color/           sRGB→Lab, CIEDE2000, image statistics
   lib/analysis.ts      auto tone, auto straighten, dust, sharpness, hashes, exposure fusion
+  lib/vision.ts        select subject, sky, skin, focus; content-aware fill; Lab colour transfer
+  lib/brain.ts         scene reading, grade suggestions, style memory
+  lib/compose/         Compose document model, renderer, adjustments, filters, selections, brushes, PSD
   lib/raw.ts, exif.ts  LibRaw (WASM) and exifr
   lib/export.ts        encoders (browser, UTIF), watermark, XMP, ZIP (fflate)
   lib/storage.ts       IndexedDB catalog and originals
@@ -167,6 +194,6 @@ tests/unit/
 
 These need AI models, cloud services or hardware access:
 
-- AI masks (subject, sky, people), generative remove/expand/upscale, prompt editing, natural-language search, face recognition, Denoise AI, Super Resolution
+- Model-based features: people and object masks by name, generative expand or fill from a prompt, natural-language search, face recognition. The subject, sky, content-aware and upscaling tools here are classical algorithms, so very busy scenes can need a brush touch-up.
 - Cloud sync, public community, marketplace, seller payments
 - Tethered capture, video editing, panorama stitching, book/print/web modules, signed Content Credentials (exports carry an unsigned XMP edit summary)
