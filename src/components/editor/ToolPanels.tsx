@@ -172,9 +172,9 @@ async function smartRaster(kind: MaskKind): Promise<Mask['raster'] | null> {
   let found;
   if (kind === 'sky') found = selectSky(img);
   else {
-    // the on-device cutout model, when it was switched on in Compose; otherwise the standard detector
-    const { modelChoice, segmentForeground } = await import('@/lib/segment');
-    found = modelChoice() === 'on' ? await segmentForeground(img).catch(classic) : classic();
+    // the on-device cutout model unless it was switched off; it downloads on first use
+    const { modelEnabled, segmentForeground } = await import('@/lib/segment');
+    found = modelEnabled() ? await segmentForeground(img).catch(classic) : classic();
   }
   const { resizeMask } = await import('@/lib/vision');
   const small = resizeMask(found, w, h);

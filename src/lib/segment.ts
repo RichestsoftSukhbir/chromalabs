@@ -18,21 +18,9 @@ export function modelChoice(): ModelChoice {
 }
 export function setModelChoice(v: 'on' | 'off') { try { localStorage.setItem(PREF, v); } catch { /* storage disabled */ } }
 
-// ---------------------------------------------------------------------------
-// first-use consent: the UI registers a function that asks the person
-
-let asker: (() => Promise<boolean>) | null = null;
-export function registerModelConsent(fn: (() => Promise<boolean>) | null) { asker = fn; }
-
-/** True when the model may be used, asking the first time. */
-export async function modelAllowed(): Promise<boolean> {
-  const c = modelChoice();
-  if (c) return c === 'on';
-  if (!asker) return false;
-  const yes = await asker();
-  setModelChoice(yes ? 'on' : 'off');
-  return yes;
-}
+/** The model is on unless it was switched off in Select > Cutout model. It downloads on first use. */
+export const modelEnabled = () => modelChoice() !== 'off';
+export async function modelAllowed(): Promise<boolean> { return modelEnabled(); }
 
 // ---------------------------------------------------------------------------
 // worker

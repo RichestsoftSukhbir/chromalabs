@@ -17,7 +17,6 @@ import { useComposeUI, type DialogId } from '@/lib/compose/ui';
 import { AdjustControls } from './Panels';
 import { Check, ColorField, NumberBox, Select, Slider } from './Controls';
 import { NewDocDialog } from './NewDocDialog';
-import { MODEL_SIZE, registerModelConsent } from '@/lib/segment';
 
 const S = () => useCompose.getState();
 const close = () => { S().setOv({}); useComposeUI.getState().setDialog(null); };
@@ -460,34 +459,10 @@ function Shortcuts() {
 export function ComposeDialogs() {
   const dialog = useComposeUI((s) => s.dialog);
   return <>
-    <CutoutConsent />
     {dialog && <DialogSwitch d={dialog} key={JSON.stringify(dialog)} />}
   </>;
 }
 
-/** Asks once before the cutout model is downloaded. */
-function CutoutConsent() {
-  const [answer, setAnswer] = useState<((yes: boolean) => void) | null>(null);
-  useEffect(() => {
-    registerModelConsent(() => new Promise<boolean>((resolve) => setAnswer(() => resolve)));
-    return () => registerModelConsent(null);
-  }, []);
-  if (!answer) return null;
-  const done = (yes: boolean) => { answer(yes); setAnswer(null); };
-  return (
-    <AppModal open onClose={() => done(false)} heading="Use the accurate cutout model?" className="cx-dialog">
-      <div className="app-modal-form cx-dialog-body">
-        <p>Remove background, Select subject and Object selection can use a trained cutout model for clean edges on people, hair, products and busy backgrounds.</p>
-        <p className="muted">It runs on this device, so your photos are never uploaded. The model is {MODEL_SIZE} and downloads once, then your browser keeps it. Without it, a quicker standard detector is used, which struggles with busy scenes.</p>
-        <p className="muted">You can change this later in Select &gt; Cutout model.</p>
-        <footer className="app-modal-actions cx-dialog-foot">
-          <button type="button" className="btn btn-quiet" onClick={() => done(false)}>Use standard detector</button>
-          <button type="button" className="btn btn-primary" autoFocus onClick={() => done(true)}>Download and use model</button>
-        </footer>
-      </div>
-    </AppModal>
-  );
-}
 
 function DialogSwitch({ d }: { d: DialogId }) {
   switch (d.id) {

@@ -238,11 +238,6 @@ export function ComposeViewport() {
     g.strokeRect(Math.round(v.x) - 0.5, Math.round(v.y) - 0.5, Math.round(d.width * v.zoom) + 1, Math.round(d.height * v.zoom) + 1);
     const dash = 6 * dpr, gap = 4 * dpr, period = dash + gap;
     const phase = (t / 80 * dpr) % period;
-    const strokeSelectionBase = () => {
-      g.lineWidth = 3 * dpr;
-      g.strokeStyle = '#142641';
-      g.stroke();
-    };
     const strokeSelectionDash = () => {
       g.lineWidth = 2 * dpr;
       g.strokeStyle = '#5aabff';
@@ -251,12 +246,7 @@ export function ComposeViewport() {
     // Keep the dash pattern continuous across the short selection boundary segments.
     if (d.selection) {
       const segs = outline(d.selection);
-      g.beginPath();
-      for (let i = 0; i < segs.length; i += 4) {
-        g.moveTo(segs[i] * v.zoom + v.x, segs[i + 1] * v.zoom + v.y);
-        g.lineTo(segs[i + 2] * v.zoom + v.x, segs[i + 3] * v.zoom + v.y);
-      }
-      strokeSelectionBase();
+      // only the moving blue dashes, with clear gaps between them
       g.beginPath();
       for (let i = 0; i < segs.length; i += 4) {
         const vertical = segs[i] === segs[i + 2];
@@ -276,7 +266,6 @@ export function ComposeViewport() {
     const dr = drag.current;
     const strokePreview = () => {
       g.save();
-      strokeSelectionBase();
       g.setLineDash([dash, gap]);
       g.lineDashOffset = phase;
       strokeSelectionDash();

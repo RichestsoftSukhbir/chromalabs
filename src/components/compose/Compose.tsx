@@ -20,7 +20,7 @@ import { ComposeDialogs } from './Dialogs';
 import { ContextMenu } from './ContextMenu';
 import { MenuBar, type MenuItem } from './MenuBar';
 import { Workspace } from './Workspace';
-import { modelChoice, setModelChoice } from '@/lib/segment';
+import { modelChoice, modelEnabled, setModelChoice } from '@/lib/segment';
 import { panelIcons } from './MorePanels';
 import { isShown, panelGroups, panelNames, workspacePresets, type PanelGroup } from '@/lib/compose/workspace-layout';
 
@@ -254,7 +254,7 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
       { label: 'Load layer pixels', disabled: !raster, action: () => l && A.selectLayerPixels(l.id) },
       { sep: true },
       { label: 'Cutout model', items: [
-        { label: 'Accurate model (runs on this device)', checked: modelChoice() === 'on', action: () => setModelChoice('on') },
+        { label: 'Accurate model (runs on this device)', checked: modelEnabled(), action: () => setModelChoice('on') },
         { label: 'Standard detector', checked: modelChoice() === 'off', action: () => setModelChoice('off') },
       ] },
     ] },
