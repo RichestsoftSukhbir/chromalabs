@@ -5,6 +5,7 @@ import {
   findSubscription, isCurrentProPrice, isPro, signAccess, signAdFree,
 } from '@/lib/billing/stripe';
 import { currentUser } from '@/lib/auth/server';
+import { hasProAccess } from '@/lib/billing/access';
 import { canManage, linkSubscription, resolveSubscription } from '@/lib/billing/account';
 import { EXPORT_PROFILES } from '@/lib/billing/export-profiles';
 import { LABS } from '@/lib/billing/labs';
@@ -139,17 +140,14 @@ export async function GET(request: NextRequest, { params }: RouteContext<'/api/b
     }
   }
   if (action === 'export-profiles' || action === 'contact-sheet' || action === 'smart-grade') {
-    const subscription = config && await resolveSubscription(config, request.cookies.get(ACCESS_COOKIE)?.value).catch(() => null);
-    if (!config || !subscription || !isPro(subscription, config)) return new Response(null, { status: 403 });
+    if (!(await hasProAccess())) return new Response(null, { status: 403 });
     const payload = action === 'contact-sheet' ? { maxPhotos: 36 } : action === 'smart-grade' ? { feature: 'smart-grade', local: true } : EXPORT_PROFILES;
     return Response.json(payload, { headers: { 'Cache-Control': 'private, no-store' } });
   }
   if (action === 'preset') {
     const lab = LABS.find(({ id }) => id === request.nextUrl.searchParams.get('lab'));
     if (!lab) return new Response(null, { status: 404 });
-    if (!config) return new Response(null, { status: 403 });
-    const subscription = await resolveSubscription(config, request.cookies.get(ACCESS_COOKIE)?.value).catch(() => null);
-    if (!subscription || !isPro(subscription, config)) return new Response(null, { status: 403 });
+    if (!(await hasProAccess())) return new Response(null, { status: 403 });
     const preset = toChromaFile(lab.preset, applyPartial(defaultRecipe(), lab.recipe), 'ChromaLab');
     return new Response(preset, { headers: {
       'Content-Type': 'application/json',

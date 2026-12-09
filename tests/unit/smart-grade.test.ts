@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSmartGrade } from '@/lib/smart-grade';
+import { buildSmartGrade, smartGradeLookPreset } from '@/lib/smart-grade';
 import { defaultRecipe } from '@/lib/recipe/recipe';
 
 function pixels(width: number, height: number, color: [number, number, number]) {
@@ -25,5 +25,50 @@ describe('Smart Grade', () => {
     expect(result.recipe.contrast).toBeGreaterThan(0);
     expect(result.recipe.grading.shadows.sat).toBeLessThanOrEqual(100);
     expect(result.recipe.grading.shadows.sat).toBeGreaterThanOrEqual(0);
+  });
+
+  it('scales the full grade through 150% and keeps existing adjustments at zero', () => {
+    const image = pixels(32, 32, [210, 175, 120]);
+    const original = defaultRecipe();
+    original.temp = 9;
+    original.vignette = -21;
+    const at = (amount: number) => buildSmartGrade(image, original, 'cool', amount).recipe;
+
+    expect(at(0)).toBe(original);
+    expect(at(50).temp).toBeLessThan(original.temp);
+    expect(at(100).temp).toBeLessThan(at(50).temp);
+    expect(at(150).temp).toBeLessThan(at(100).temp);
+    expect(Math.abs(at(150).exposure)).toBeGreaterThan(Math.abs(at(100).exposure));
+    expect(at(150).vignette).toBe(-21);
+  });
+
+  it('applies adaptive highlight protection alongside a creative look', () => {
+    const image = pixels(32, 32, [255, 210, 170]);
+    const original = defaultRecipe();
+    original.highlights = -5;
+    expect(buildSmartGrade(image, original, 'cinematic').recipe.highlights).toBe(-47);
+  });
+
+  it('lets the photographer mix automatic tone, automatic color, and the creative look independently', () => {
+    const image = pixels(32, 32, [210, 175, 120]);
+    const original = defaultRecipe();
+    const at = (tone: number, color: number, look: number) =>
+      buildSmartGrade(image, original, 'cool', 100, { tone, color, look }).recipe;
+
+    expect(at(0, 0, 0)).toBe(original);
+    expect(at(100, 0, 0).exposure).not.toBe(original.exposure);
+    expect(at(100, 0, 0).temp).toBe(original.temp);
+    expect(at(0, 100, 0).temp).toBeLessThan(original.temp);
+    expect(at(0, 100, 0).exposure).toBe(original.exposure);
+    expect(at(0, 0, 100).grading.shadows.sat).toBe(14);
+    expect(at(0, 0, 50).grading.shadows.sat).toBe(7);
+  });
+
+  it('saves the selected creative strength as a partial preset', () => {
+    const preset = smartGradeLookPreset('landscape', 100, 50);
+    expect(preset).toMatchObject({ profile: 'landscape', profileAmount: 50, texture: 7 });
+    expect(preset.exposure).toBeUndefined();
+    expect(preset.crop).toBeUndefined();
+    expect(smartGradeLookPreset('landscape', 100, 0)).toEqual({});
   });
 });

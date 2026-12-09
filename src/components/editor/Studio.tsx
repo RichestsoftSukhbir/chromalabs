@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { WorkspaceTour } from './WorkspaceTour';
 import { Viewport } from './Viewport';
+import type { ReferenceRequest } from './ReferenceMatch';
 import { DevelopPanel } from './Develop';
 import { LibraryPanel } from './LibraryPanel';
 import { ExportDialog } from './ExportDialog';
@@ -30,11 +31,12 @@ type Props = {
   actions?: ReactNode;
   onOpenFile?: (file: File) => void;
   onSelectProject?: (id: string) => void;
+  reference?: ReferenceRequest;
   /** save edits to the library even in guided mode (assignments) */
   autosave?: boolean;
 };
 
-export function Studio({ mode = 'free', task, libraryTabs, empty, title, actions, onOpenFile, onSelectProject, autosave }: Props) {
+export function Studio({ mode = 'free', task, libraryTabs, empty, title, actions, onOpenFile, onSelectProject, reference, autosave }: Props) {
   const sheet = useEditor((s) => s.sheet);
   const hasImage = useEditor((s) => !!s.image);
   const showFilmstrip = usePrefs((s) => s.showFilmstrip);
@@ -91,7 +93,7 @@ export function Studio({ mode = 'free', task, libraryTabs, empty, title, actions
         {task && <div className="task-slot" data-task>{task}</div>}
       </LibraryPanel>
       <Viewport empty={empty} overlay={dragging ? <div className="drop-veil"><span>Drop to open</span></div> : null} />
-      <DevelopPanel guided={guided} />
+      <DevelopPanel guided={guided} reference={reference} />
       {!guided && showFilmstrip && hasImage && <Filmstrip onSelect={onSelectProject} />}
       <nav className="mobile-tabs" data-tour="dock" aria-label="Panels" style={{ gridTemplateColumns: `repeat(${mobileTabs.length}, 1fr)` }}>
         {mobileTabs.map((t) => (

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { io } from 'next/cache';
 import Image from 'next/image';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
@@ -7,6 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { AccountForm } from '@/components/site/AccountForm';
 import { authConfig } from '@/lib/auth/config';
 import { currentUser } from '@/lib/auth/server';
+import { ownerProAccess } from '@/lib/billing/access';
 import { accountSubscription, billingLinkConfigured, hostedBillingPortal, resolveSubscription } from '@/lib/billing/account';
 import { ACCESS_COOKIE, billingConfig, findSubscription, isPro } from '@/lib/billing/stripe';
 import './account.css';
@@ -28,11 +30,12 @@ export default function AccountPage({ searchParams }: PageProps<'/account'>) {
 }
 
 async function AccountPanel({ searchParams }: { searchParams: PageProps<'/account'>['searchParams'] }) {
+  await io();
   const query = await searchParams;
   const auth = authConfig();
   const config = billingConfig();
   const razorpay = razorpayConfig();
-  const user = await currentUser();
+  const [user, ownerAccess] = await Promise.all([currentUser(), ownerProAccess()]);
   const credential = (await cookies()).get(ACCESS_COOKIE)?.value;
   const [linked, subscription, guest] = await Promise.all([
     config && user ? accountSubscription(config, user.id).catch(() => null) : null,
@@ -66,14 +69,15 @@ async function AccountPanel({ searchParams }: { searchParams: PageProps<'/accoun
       <aside className="account-aside">
         <div className="account-photo" aria-hidden="true"><Image src="/samples/aerial-lake.jpg" alt="" fill sizes="(max-width: 760px) 1px, (max-width: 1100px) 38vw, 400px" /></div>
         <section className="account-billing" aria-labelledby="account-billing-title">
-        <div className="account-panel-heading"><span className="account-panel-icon"><CreditCard aria-hidden="true" size={20} /></span><h2 id="account-billing-title">{active ? 'ChromaLab Pro' : 'Guest billing'}</h2></div>
+        <div className="account-panel-heading"><span className="account-panel-icon"><CreditCard aria-hidden="true" size={20} /></span><h2 id="account-billing-title">{ownerAccess ? 'Owner Pro access' : active ? 'ChromaLab Pro' : 'Guest billing'}</h2></div>
         {message && <p role="status" className="text-fg-2">{message}</p>}
-        {active ? <p className="text-fg-2">{razorpay ? 'Your Razorpay Pro subscription is active in this browser.' : linked?.id === subscription?.id ? 'Your Pro subscription is linked to your account.' : 'Pro is available in this browser. Keep a copy of your recovery code.'}</p>
+        {ownerAccess ? <p className="text-fg-2">Your signed-in account includes Pro tools and ad-free public pages.</p> : active ? <p className="text-fg-2">{razorpay ? 'Your Razorpay Pro subscription is active in this browser.' : linked?.id === subscription?.id ? 'Your Pro subscription is linked to your account.' : 'Pro is available in this browser. Keep a copy of your recovery code.'}</p>
           : <p className="text-fg-2">{hosted ? "Use the email from checkout in Stripe’s billing portal to view invoices or cancel." : "You can manage billing from the browser you used at checkout."} A recovery code restores Pro access on this browser.</p>}
         {linkable && <form method="post" action="/api/billing/link"><Button type="submit">Link this Pro purchase</Button></form>}
         {subscription && !['canceled', 'incomplete_expired'].includes(subscription.status) && <form method="post" action="/api/billing/portal"><Button type="submit" variant="outline">Manage subscription</Button></form>}
         {active && <form method="post" action="/api/billing/recovery"><Button type="submit" variant="outline">Download recovery code</Button></form>}
         {hosted && <a href={hosted} className={buttonVariants({ variant: 'outline', className: 'self-start' })}>Manage billing by email</a>}
+        {ownerAccess && <Link href="/labs" className="account-link">Open Pro labs and presets <ArrowRight aria-hidden="true" size={15} /></Link>}
         <Link href="/pricing" className="account-link">Plans and recovery <ArrowRight aria-hidden="true" size={15} /></Link>
         </section>
       </aside>

@@ -24,4 +24,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/account', '/pricing', '/labs', '/api/billing/:path*'] };
+export const config = { matcher: ['/account', '/pricing', '/labs', '/api/billing/:path*', '/api/razorpay/access', '/api/razorpay/preset'] };

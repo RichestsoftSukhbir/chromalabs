@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Engine } from '@/lib/engine/engine';
 import { useEditor } from '@/store/editor';
 import { pickWhiteBalance } from '@/lib/editor-actions';
-import { useWebGL2 } from '@/lib/use-client';
 import { CropOverlay, MaskOverlay, SpotOverlay, type Geo } from './Overlays';
 import { outToSource } from '@/lib/engine/geometry';
 import Link from 'next/link';
@@ -25,8 +24,8 @@ type Geometry = { dpr: number; scale: number; fitScale: number; cx: number; cy: 
 export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: ReactNode }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const supported = useWebGL2();
-  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [error, setError] = useState<{ detail: string; interrupted: boolean } | null>(null);
   const [zoomLabel, setZoomLabel] = useState('—');
   const [geo, setGeo] = useState<Geo | null>(null);
   const hasImage = useEditor((s) => !!s.image);
@@ -38,20 +37,35 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
   const geometryRef = useRef<() => Geometry | null>(() => null);
 
   useEffect(() => {
-    if (!supported) return;
     const stage = stageRef.current!, canvas = canvasRef.current!;
     let engine: Engine;
     try {
       engine = new Engine(canvas);
     } catch (e) {
-      queueMicrotask(() => setError(e instanceof Error ? e.message : 'The graphics engine could not start'));
-      return;
+      let active = true;
+      const detail = e instanceof Error ? e.message : 'The graphics engine could not start.';
+      queueMicrotask(() => { if (active) setError({ detail, interrupted: false }); });
+      return () => { active = false; };
     }
     useEditor.getState().setEngine(engine);
     const cur = useEditor.getState().image;
     if (cur) engine.setImage(cur);
 
-    let raf = 0, recipeDirty = true, lastHist = 0, histTimer: ReturnType<typeof setTimeout> | undefined;
+    let raf = 0, recipeDirty = true, lastHist = 0;
+    let histTimer: ReturnType<typeof setTimeout> | undefined;
+    let sheetTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const onContextLost = () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(histTimer);
+      clearTimeout(sheetTimer);
+      geometryRef.current = () => null;
+      useEditor.getState().setEngine(null);
+      useEditor.getState().setHistogram(null);
+      setGeo(null);
+      setError({ detail: 'The browser lost the WebGL 2 connection.', interrupted: true });
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost);
 
     const geometry = (): Geometry => {
       const dpr = window.devicePixelRatio || 1;
@@ -76,7 +90,7 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
     const frame = () => {
       raf = 0;
       const s = useEditor.getState();
-      if (!s.image || !engine.width) { setGeo(null); return; }
+      if (!s.image || !engine.width || engine.isLost) { setGeo(null); return; }
       const dpr = window.devicePixelRatio || 1;
       const w = Math.round(stage.clientWidth * dpr), h = Math.round(stage.clientHeight * dpr);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -103,16 +117,21 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
       setGeo({ left: offX + g.cx / g.dpr - dw / 2, top: g.cy / g.dpr - dh / 2, width: dw, height: dh, uncropped: g.uncropped });
     };
     const request = (recipe = false) => {
+      if (engine.isLost) return;
       if (recipe) recipeDirty = true;
       if (!raf) raf = requestAnimationFrame(frame);
     };
 
     const unsub = useEditor.subscribe((s, p) => {
+      if (engine.isLost) return;
       if (s.image !== p.image && s.image) { engine.setImage(s.image); request(true); return; }
       if (s.recipe !== p.recipe || s.preview !== p.preview) request(true);
       else if (s.view !== p.view || s.split !== p.split || s.compare !== p.compare || s.holding !== p.holding || s.sheet !== p.sheet || s.tool !== p.tool || s.showMask !== p.showMask || s.activeMask !== p.activeMask || s.visualizeSpots !== p.visualizeSpots) request();
       else if (s.tick !== p.tick) request(true);
-      if (s.sheet !== p.sheet) setTimeout(() => request(), 340);
+      if (s.sheet !== p.sheet) {
+        clearTimeout(sheetTimer);
+        sheetTimer = setTimeout(request, 340);
+      }
     });
     const ro = new ResizeObserver(() => request());
     ro.observe(stage);
@@ -123,10 +142,13 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
       ro.disconnect();
       cancelAnimationFrame(raf);
       clearTimeout(histTimer);
+      clearTimeout(sheetTimer);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      geometryRef.current = () => null;
       useEditor.getState().setEngine(null);
       engine.dispose();
     };
-  }, [supported]);
+  }, [attempt]);
 
   // ---------- pointer: pan, pinch, wheel, pick ----------
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -207,27 +229,15 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
     pickWhiteBalance(p[0], p[1]);
   };
 
-  if (!supported || error) {
-    return (
-      <main className="stage" ref={stageRef}>
-        <div className="empty"><div className="empty-card">
-          <h1>This browser cannot run the editor</h1>
-          <p>ChromaLab could not start the graphics engine on this device. Android Chrome normally supports WebGL 2, but battery-saving mode, an embedded browser, or blocked hardware acceleration can prevent it from starting.</p>
-          <div className="empty-actions"><button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Retry graphics</button><Link className="btn btn-secondary" href="/tools">Use browser tools</Link></div>
-          {error && <p className="muted mono" style={{ fontSize: 12 }}>{error}</p>}
-        </div></div>
-        <canvas ref={canvasRef} hidden />
-      </main>
-    );
-  }
-
   const interactiveTool = tool === 'crop' || tool === 'heal' || tool === 'mask';
 
   return (
     <main ref={stageRef} className={`stage ${picking ? 'is-picking' : ''} ${tool !== 'none' ? `tool-${tool}` : ''}`}>
       <canvas
+        key={attempt}
         ref={canvasRef}
-        className="view"
+        className={error ? undefined : 'view'}
+        hidden={!!error}
         aria-label="Photo preview. Scroll or pinch to zoom, drag to pan, double-click to toggle fit and 100%."
         onPointerDown={(e) => {
           const s = useEditor.getState();
@@ -273,6 +283,17 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
         }}
       />
 
+      {error ? <div className="empty"><div className="empty-card">
+        <h1>{error.interrupted ? 'Graphics connection lost' : 'Studio couldn’t start graphics'}</h1>
+        <p>{error.interrupted
+          ? 'Retry graphics to continue editing this photo.'
+          : 'Studio needs WebGL 2. If you opened ChromaLab inside another app, try opening the page directly in your browser.'}</p>
+        <div className="empty-actions">
+          <button type="button" className="btn btn-primary" onClick={() => { setError(null); setAttempt((value) => value + 1); }}>Retry graphics</button>
+          <Link className="btn btn-secondary" href="/tools">Use browser tools</Link>
+        </div>
+        <details><summary>Graphics details</summary><p className="muted mono">{error.detail}</p></details>
+      </div></div> : <>
       {hasImage && geo && compare === 'split' && tool !== 'crop' && <SplitDivider geo={geo} />}
       {hasImage && geo && compare === 'side' && tool !== 'crop' && <>
         <span className="split-tag" style={{ left: 12 }}>Before</span>
@@ -296,6 +317,7 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
           <span className="zoom-val mono" aria-live="off">{zoomLabel}</span>
         </div>
       )}
+      </>}
     </main>
   );
 }

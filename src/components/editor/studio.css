@@ -722,3 +722,51 @@ kbd {
 @media (max-width: 760px) {
   .edit-coach button { min-height: 40px; }
 }
+
+.reference-match-photo {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center;
+  gap: 10px; padding: 7px; border: 1px solid var(--line); background: var(--canvas);
+}
+.reference-match-photo img { width: 72px; height: 52px; object-fit: contain; }
+.reference-match-photo p { overflow-wrap: anywhere; }
+.reference-match .edit-coach-actions > button { flex: 1; }
+.reference-pair-form input[type='file'] { padding: 6px 8px; }
+.reference-pair-form input[type='file']::file-selector-button {
+  margin-inline-end: 8px; padding: 4px 8px; border: 1px solid var(--line-strong);
+  color: var(--text); background: var(--raised); cursor: pointer;
+}
+
+.smart-grade {
+  gap: 12px; margin: 10px; padding: 12px;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 8px;
+}
+.smart-grade .edit-coach-head { min-height: 26px; }
+.smart-grade-badge { padding: 2px 5px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--text-2); font-size: 10px; line-height: 1.15; }
+.smart-grade-controls, .smart-grade-look { display: grid; gap: 6px; }
+.smart-grade-controls { gap: 11px; }
+.smart-grade-look label { color: var(--text-2); font-size: 12px; }
+.smart-grade-look .field-select { height: 34px; border-radius: 5px; }
+.smart-grade .range-field input { background: transparent; }
+.smart-grade-tune { border-block: 1px solid var(--line); }
+.smart-grade-tune summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; font-size: 12px; font-weight: 600; cursor: pointer; list-style: none; }
+.smart-grade-tune summary::-webkit-details-marker { display: none; }
+.smart-grade-tune summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.smart-grade-tune[open] summary svg { transform: rotate(180deg); }
+.smart-grade-mix { display: grid; gap: 8px; padding-block: 2px 8px; }
+.smart-grade .smart-grade-mix .btn, .smart-grade .smart-grade-save { justify-self: start; }
+.smart-grade-report { display: grid; gap: 4px; padding: 8px 10px; background: var(--canvas); border-radius: 5px; }
+.smart-grade-report .smart-grade-state { color: var(--accent); font-weight: 600; }
+.smart-grade-report ul { margin: 0; padding-inline-start: 15px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
+.smart-grade-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.smart-grade .btn { min-height: 34px; height: auto; padding: 6px 8px; font-size: 12px; line-height: 1.25; white-space: normal; }
+.smart-grade .btn-sm { min-height: 28px; }
+.smart-grade .smart-grade-primary { color: var(--canvas); background: var(--accent); }
+.smart-grade .smart-grade-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, white); }
+.smart-grade .btn:disabled { opacity: .5; cursor: default; }
+.smart-grade .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.smart-grade .smart-grade-applied { display: flex; align-items: center; gap: 6px; }
+.smart-grade-applied svg { flex: none; color: var(--accent); }
+.smart-grade p.smart-grade-error { color: var(--warn); }
+@media (pointer: coarse) {
+  .smart-grade .btn, .smart-grade-look .field-select, .smart-grade-tune summary { min-height: 44px; }
+}

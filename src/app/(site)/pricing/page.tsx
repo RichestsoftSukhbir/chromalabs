@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { io } from 'next/cache';
 import Link from 'next/link';
 import { PLAN_COMPARISON } from '@/lib/billing/plans';
 import { buttonVariants } from '@/components/ui/button';
@@ -7,6 +8,7 @@ import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { PricingPlans } from '@/components/site/PricingPlans';
+import { ownerProAccess } from '@/lib/billing/access';
 import { resolveSubscription } from '@/lib/billing/account';
 import { ACCESS_COOKIE, billingConfig, billingStatus, isPro } from '@/lib/billing/stripe';
 import { razorpayConfig, razorpayStatus, subscriptionFromCookie, isRazorpayActive } from '@/lib/billing/razorpay';
@@ -67,6 +69,7 @@ export default function Pricing({ searchParams }: PageProps<'/pricing'>) {
 }
 
 async function Plans({ searchParams }: { searchParams: PageProps<'/pricing'>['searchParams'] }) {
+  await io();
   const query = await searchParams;
   const config = billingConfig();
   const razorpay = razorpayConfig();
@@ -85,7 +88,7 @@ async function Plans({ searchParams }: { searchParams: PageProps<'/pricing'>['se
     'invalid-code': 'That recovery code could not restore an active Pro subscription.',
   };
   const message = Object.entries(billingMessages).find(([key]) => key === query.billing)?.[1];
-  return <PricingPlans billingProvider={provider} checkout={razorpay ? { month: true, year: true } : { month: !!config?.prices.month, year: !!config?.prices.year }} billingSetup={setup} adFreeCheckout={!!config?.adFreePriceId}
+  return <PricingPlans billingProvider={provider} checkout={razorpay ? { month: true, year: true } : { month: !!config?.prices.month, year: !!config?.prices.year }} billingSetup={setup} ownerAccess={await ownerProAccess()} adFreeCheckout={!!config?.adFreePriceId}
     canRestore={!!config?.entitledPriceIds.length} subscribed={!!(razorpaySubscription ? isRazorpayActive(razorpaySubscription) : subscription && config && isPro(subscription, config))}
     canManage={!!subscription && !['canceled', 'incomplete_expired'].includes(subscription.status)} message={message} />;
 }

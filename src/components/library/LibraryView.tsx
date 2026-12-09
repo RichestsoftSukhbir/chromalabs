@@ -16,6 +16,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Toaster, toast } from '@/components/ui/Toast';
 import { WorkspaceTour } from '@/components/editor/WorkspaceTour';
 import { SettingsDialog } from '@/components/editor/SettingsDialog';
+import { ReferencePairDialog } from './ReferencePairDialog';
 import { AlbumDialog } from './AlbumDialog';
 import { BatchExportDialog } from './BatchExport';
 import { Slideshow } from './Slideshow';
@@ -49,7 +50,7 @@ const LABELS: { id: Exclude<ColorLabel, null>; color: string; key: string }[] = 
   { id: 'blue', color: '#4a7fd0', key: '9' }, { id: 'purple', color: '#8a63c9', key: '' },
 ];
 
-export function LibraryView() {
+export function LibraryView({ onOpenMatched }: { onOpenMatched: (original: File, reference: File) => Promise<boolean> }) {
   const router = useRouter();
   const hydrated = useHydrated();
   const compact = useCompactWorkspace();
@@ -66,6 +67,7 @@ export function LibraryView() {
   const [thumb, setThumb] = useState(200);
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
   const [dialog, setDialog] = useState<null | 'album' | 'sync' | 'export' | 'duplicates' | 'cull' | 'delete' | 'slideshow'>(null);
+  const [matching, setMatching] = useState(false);
   const [albumToRemove, setAlbumToRemove] = useState<string | null>(null);
   const newAlbum = useRef<HTMLButtonElement>(null);
   const [desktopPanel, setDesktopPanel] = useState(true);
@@ -246,11 +248,15 @@ export function LibraryView() {
           <Hint text="Toggle catalog"><button type="button" className="icon-btn" aria-label="Catalog panel" aria-pressed={catalog} onClick={() => setCatalog(!catalog)}><PanelLeft size={16} /></button></Hint>
           <button type="button" className="btn btn-quiet hide-sm" onClick={() => setDialog('slideshow')} disabled={!visible.length}><Icon name="play" />Slideshow</button>
           <button type="button" className="btn btn-quiet hide-sm" onClick={() => folderRef.current?.click()}><Icon name="folder" />Import folder</button>
+          <Hint text="Match a reference photo"><button type="button" className="btn btn-secondary" aria-label="Match a reference photo" onClick={() => setMatching(true)}>
+            <Images size={15} aria-hidden="true" /><span className="hide-sm">Match reference</span>
+          </button></Hint>
           <button type="button" className="btn btn-primary" data-tour="import" onClick={() => fileRef.current?.click()}><Icon name="importPhotos" />Import</button>
         </div>
         <input ref={fileRef} type="file" accept={ACCEPT_ATTR} multiple hidden onChange={(e) => { doImport(e.target.files); e.target.value = ''; }} />
         <input ref={folderRef} type="file" multiple hidden {...{ webkitdirectory: '' }} onChange={(e) => { doImport([...(e.target.files ?? [])].filter((f) => /\.(jpe?g|png|webp|avif|tiff?|dng|cr2|cr3|nef|nrw|arw|raf|orf|rw2|rwl|pef|srw|3fr|iiq|x3f|raw)$/i.test(f.name))); e.target.value = ''; }} />
       </header>
+      {matching && <ReferencePairDialog onClose={() => setMatching(false)} onOpenMatched={onOpenMatched} />}
 
       <aside className="lib-side" aria-label="Catalog" hidden={!catalog}>
         <div className="lib-side-group">

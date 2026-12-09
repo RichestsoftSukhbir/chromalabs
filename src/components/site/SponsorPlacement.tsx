@@ -1,19 +1,12 @@
 import { ArrowUpRight } from 'lucide-react';
+import { io } from 'next/cache';
 import { supportConfig, type Placement } from '@/lib/site-support';
 import { buttonVariants } from '@/components/ui/button';
 import { cookies } from 'next/headers';
-import { ACCESS_COOKIE, AD_FREE_COOKIE, adFreeUntil, billingConfig, isPro } from '@/lib/billing/stripe';
-import { resolveSubscription } from '@/lib/billing/account';
-import { isRazorpayActive, razorpayConfig, subscriptionFromCookie } from '@/lib/billing/razorpay';
+import { AD_FREE_COOKIE, adFreeUntil, billingConfig } from '@/lib/billing/stripe';
+import { hasProAccess } from '@/lib/billing/access';
 
 export async function SponsorPlacement({ placement, className = '' }: { placement: Placement; className?: string }) {
-  const config = billingConfig();
-  const razorpay = razorpayConfig();
-  const cookieJar = await cookies();
-  const subscription = config ? await resolveSubscription(config, cookieJar.get(ACCESS_COOKIE)?.value).catch(() => null) : null;
-  const razorpaySubscription = razorpay ? await subscriptionFromCookie(cookieJar.get(ACCESS_COOKIE)?.value, razorpay).catch(() => null) : null;
-  const adFree = isRazorpayActive(razorpaySubscription) || !!(subscription && isPro(subscription, config!)) || !!(config && adFreeUntil(cookieJar.get(AD_FREE_COOKIE)?.value, config.secret));
-  if (adFree) return null;
   const { sponsor, ad } = supportConfig();
   const campaigns = [
     { label: 'Sponsored', action: 'Visit sponsor', campaign: sponsor },
@@ -21,6 +14,10 @@ export async function SponsorPlacement({ placement, className = '' }: { placemen
   ].filter(({ campaign }) => campaign?.slots.includes(placement));
 
   if (!campaigns.length) return null;
+  await io();
+  const config = billingConfig();
+  if (config && adFreeUntil((await cookies()).get(AD_FREE_COOKIE)?.value, config.secret)) return null;
+  if (await hasProAccess()) return null;
 
   return (
     <div className={`grid grid-cols-1 gap-3 sm:[grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))] ${className}`}>

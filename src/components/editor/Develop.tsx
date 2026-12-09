@@ -10,6 +10,7 @@ import { CurveEditor } from './CurveEditor';
 import { ColorWheel } from './ColorWheel';
 import { Scopes } from './Scopes';
 import { EditCoach } from './EditCoach';
+import { ReferenceMatch, type ReferenceRequest } from './ReferenceMatch';
 import { SmartGrade } from './SmartGrade';
 import { CropPanel, HealPanel, MaskPanel } from './ToolPanels';
 import { isAllowed, toolAllowed, useEditor, usePrefs, useShownRecipe, type SectionId, type Tool } from '@/store/editor';
@@ -367,7 +368,8 @@ function ToolStrip() {
   );
 }
 
-export function DevelopPanel({ guided }: { guided: boolean }) {
+export function DevelopPanel({ guided, reference }: { guided: boolean; reference?: ReferenceRequest }) {
+  const projectId = useEditor((s) => s.projectId);
   const tool = useEditor((s) => s.tool);
   const restricted = useEditor((s) => !!s.restriction);
   return (
@@ -382,6 +384,7 @@ export function DevelopPanel({ guided }: { guided: boolean }) {
         {tool === 'none' && <>
           {!guided && !restricted && <EditCoach />}
           {!guided && !restricted && <SmartGrade />}
+          {!guided && !restricted && <ReferenceMatch key={projectId} initialReference={reference} />}
           <Favorites />
           <BasicSection />
           <CurvesSection />

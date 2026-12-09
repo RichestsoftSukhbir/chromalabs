@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import type { ReferenceRequest } from '@/components/editor/ReferenceMatch';
 import { Studio } from '@/components/editor/Studio';
 import { LibraryView } from '@/components/library/LibraryView';
 import { useEditor } from '@/store/editor';
@@ -22,6 +23,7 @@ export function EditorClient() {
   const scene = params.get('scene');
   const preset = params.get('preset');
   const [failed, setFailed] = useState(false);
+  const [pendingReference, setPendingReference] = useState<(ReferenceRequest & { projectId: string }) | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,10 +47,24 @@ export function EditorClient() {
     return () => { cancelled = true; };
   }, [project, scene, preset, router]);
 
-  if (!project && !scene) return <LibraryView />;
+  if (!project && !scene) return <LibraryView onOpenMatched={async (original, file) => {
+    const projectId = await openFile(original);
+    if (!projectId) return false;
+    const pair: ReferenceRequest & { projectId: string } = {
+      file,
+      projectId,
+      consume: () => setPendingReference((current) => current === pair ? null : current),
+    };
+    setPendingReference(pair);
+    useEditor.getState().setTool('none');
+    useEditor.getState().setSheet('adjust');
+    router.push(`/editor?project=${projectId}`);
+    return true;
+  }} />;
 
   return (
     <Studio
+      reference={pendingReference?.projectId === project ? pendingReference : undefined}
       onOpenFile={async (file) => { const id = await openFile(file); if (id) router.push(`/editor?project=${id}`); }}
       onSelectProject={(id) => router.push(`/editor?project=${id}`)}
       empty={

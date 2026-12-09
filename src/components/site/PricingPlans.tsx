@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/card';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ANNUAL_SAVINGS, CREATOR_FEATURES, CREATOR_MONTHLY_RUPEES, FREE_FEATURES, formatINR, PRICES, PRO_FEATURES, type BillingInterval } from '@/lib/billing/plans';
 
-export function PricingPlans({ checkout, billingProvider = 'stripe', billingSetup = [], adFreeCheckout = false, canRestore = false, subscribed = false, canManage = false, message }: {
+export function PricingPlans({ checkout, billingProvider = 'stripe', billingSetup = [], adFreeCheckout = false, canRestore = false, subscribed = false, canManage = false, ownerAccess = false, message }: {
   checkout?: Record<BillingInterval, boolean>;
   billingProvider?: 'stripe' | 'razorpay';
   billingSetup?: string[];
@@ -18,6 +18,7 @@ export function PricingPlans({ checkout, billingProvider = 'stripe', billingSetu
   canRestore?: boolean;
   subscribed?: boolean;
   canManage?: boolean;
+  ownerAccess?: boolean;
   message?: string;
 }) {
   const [interval, setInterval] = useState<BillingInterval>('month');
@@ -51,8 +52,9 @@ export function PricingPlans({ checkout, billingProvider = 'stripe', billingSetu
           </div>
           <FeatureList features={['Everything in Free', ...PRO_FEATURES]} />
           <div className="pricing-plan-actions">
-            {subscribed && <Link href="/labs" className={buttonVariants({ className: 'site-cta' })}>Open Pro labs and presets <ArrowRight /></Link>}
+            {(subscribed || ownerAccess) && <Link href="/labs" className={buttonVariants({ className: 'site-cta' })}>Open Pro labs and presets <ArrowRight /></Link>}
             {canManage ? <form method="post" action="/api/billing/portal"><Button type="submit" variant="outline" className="site-cta">Manage subscription</Button></form>
+              : ownerAccess ? <p className="pricing-note">Included with your owner account.</p>
               : checkout?.[interval] ? billingProvider === 'razorpay' ? <RazorpayButton interval={interval} priceLabel={price.label} /> : <form method="post" action="/api/billing/checkout">
                 <input type="hidden" name="interval" value={interval} /><Button type="submit" className="site-cta">Subscribe {price.label.toLowerCase()} <ArrowRight /></Button>
               </form>
@@ -71,9 +73,9 @@ export function PricingPlans({ checkout, billingProvider = 'stripe', billingSetu
           <ShieldMinus aria-hidden="true" size={21} />
           <div><h2 id="pricing-pass-title">7-day ad-free pass</h2><p>Hide ads on public pages for a week without a Pro subscription.</p></div>
         </div>
-        {adFreeCheckout ? <form method="post" action="/api/billing/adfree-checkout"><Button type="submit" variant="outline" className="site-cta">Get 7 days ad-free</Button></form> : <span className="pricing-pass-status">Temporarily unavailable</span>}
+        {ownerAccess ? <span className="pricing-pass-status">Included with your account</span> : adFreeCheckout ? <form method="post" action="/api/billing/adfree-checkout"><Button type="submit" variant="outline" className="site-cta">Get 7 days ad-free</Button></form> : <span className="pricing-pass-status">Temporarily unavailable</span>}
       </section>
-      {canRestore && <div className="mt-5 border border-line bg-panel px-4 py-3 text-sm text-fg-2">
+      {canRestore && (!ownerAccess || subscribed) && <div className="mt-5 border border-line bg-panel px-4 py-3 text-sm text-fg-2">
         {subscribed ? <form action="/api/billing/recovery" method="post" className="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="outline">Download recovery code</Button>
           <p>Keep this code private so you can restore Pro on another device.</p>

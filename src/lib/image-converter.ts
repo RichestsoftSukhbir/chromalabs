@@ -107,8 +107,8 @@ function pngBlob(canvas: HTMLCanvasElement) {
   return encode(canvas, { ...defaultExportOptions(), format: 'png', metadata: 'none' }, null);
 }
 
-export async function imagePreview(source: ImageBitmap | HTMLCanvasElement) {
-  const [width, height] = exportDims(source.width, source.height, 'long', 960);
+export async function imagePreview(source: ImageBitmap | HTMLCanvasElement, maxEdge = 960) {
+  const [width, height] = exportDims(source.width, source.height, 'long', maxEdge);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;

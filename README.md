@@ -100,6 +100,8 @@ Enable cancellation, invoices and payment method changes in the [Stripe Customer
 
 ### Optional accounts
 
+Set `CHROMALAB_OWNER_EMAIL` on the server to give one verified ChromaLab account complimentary access to released Pro features. Use the email that account signs in with. The owner grant requires a signed-in Supabase session and does not create a subscription.
+
 For a free launch, use [Supabase Free](https://supabase.com/pricing). Set `CHROMALAB_AUTH_METHODS=google,email` to show Google and email/password sign-in. Supabase’s default SMTP is for testing. For public emails, use a custom SMTP service such as [Resend Free](https://resend.com/pricing) with a verified sending domain. For local email testing, the [Supabase CLI and Mailpit](https://supabase.com/docs/guides/auth/testing-auth-flows) capture messages without sending to real addresses.
 
 Copy `.env.example` to `.env.local` in the workspace root and enter your Supabase settings. Use the exact origin you open in the browser, including the port. Restart the dev server after saving the file. The account screen shows a setup message until the origin, URL, and publishable key are present. The official Supabase `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` names are accepted too.
