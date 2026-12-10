@@ -6,6 +6,7 @@ import { ImageUtility } from '@/components/site/ImageUtility';
 import { PdfUtility } from '@/components/site/PdfUtility';
 import { ExposureInspector } from '@/components/site/PhotoTools';
 import { PaletteExtractor, XmpInspector } from '@/components/site/Tools';
+import { BackgroundRemoverTool, ImageEnhancerTool } from '@/components/site/AiTools';
 
 export function generateStaticParams() {
   return tools.map(({ slug }) => ({ slug }));
@@ -37,5 +38,7 @@ export default async function StandaloneTool({ params }: PageProps<'/tools/[slug
     {engine.kind === 'histogram' && <ExposureInspector />}
     {engine.kind === 'palette' && <PaletteExtractor />}
     {engine.kind === 'xmp' && <XmpInspector />}
+    {engine.kind === 'bgremove' && <BackgroundRemoverTool />}
+    {engine.kind === 'enhance' && <ImageEnhancerTool />}
   </ToolLanding>;
 }

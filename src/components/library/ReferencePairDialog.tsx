@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { ImagePlus } from 'lucide-react';
 import { AppModal } from '@/components/ui/AppModal';
 import { Button } from '@/components/ui/button';
 import { ACCEPT_ATTR, validateFile } from '@/lib/editor-actions';
@@ -27,14 +28,8 @@ export function ReferencePairDialog({ onClose, onOpenMatched }: {
         if (!opened) setError('Could not open the original photo. Choose another file and try again.');
       }).catch(() => setError('Could not open the original photo. Try again.')).finally(() => setBusy(false));
     }}>
-      <label className="app-modal-field">Original photo
-        <input type="file" accept={ACCEPT_ATTR} className="app-text-input" required disabled={busy}
-          onChange={(event) => { setOriginal(event.target.files?.[0]); setError(''); }} />
-      </label>
-      <label className="app-modal-field">Reference photo
-        <input type="file" accept={ACCEPT_ATTR} className="app-text-input" required disabled={busy}
-          onChange={(event) => { setReference(event.target.files?.[0]); setError(''); }} />
-      </label>
+      <FilePick label="Original photo" file={original} disabled={busy} onPick={(f) => { setOriginal(f); setError(''); }} />
+      <FilePick label="Reference photo" file={reference} disabled={busy} onPick={(f) => { setReference(f); setError(''); }} />
       {error && <p role="alert" className="app-field-error">{error}</p>}
       <footer className="app-modal-actions">
         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
@@ -42,4 +37,18 @@ export function ReferencePairDialog({ onClose, onOpenMatched }: {
       </footer>
     </form>
   </AppModal>;
+}
+
+/** File chooser styled as a button that shows the chosen file name. */
+function FilePick({ label, file, disabled, onPick }: { label: string; file?: File; disabled?: boolean; onPick: (f: File | undefined) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return <div className="app-modal-field">
+    <span>{label}</span>
+    <div className="file-pick">
+      <Button type="button" variant="outline" disabled={disabled} onClick={() => input.current?.click()}><ImagePlus size={15} aria-hidden="true" />{file ? 'Change' : 'Choose photo'}</Button>
+      <span className={file ? 'file-pick-name' : 'file-pick-name muted'}>{file ? file.name : 'No photo chosen'}</span>
+    </div>
+    <input ref={input} type="file" accept={ACCEPT_ATTR} hidden aria-label={label}
+      onChange={(event) => { onPick(event.target.files?.[0]); event.target.value = ''; }} />
+  </div>;
 }

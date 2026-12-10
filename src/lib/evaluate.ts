@@ -3,6 +3,7 @@
 // Scores a learner's edit by measuring rendered pixels, not by comparing slider values,
 // so any route to the right result counts.
 
+import { createEngine } from '@/lib/engine/create';
 import { Engine, bakeRecipe, type ImageSource } from '@/lib/engine/engine';
 import { chroma, compareImages, imageStats, srgbToLab, type ImageStats } from '@/lib/color/metrics';
 import { normalize, type Recipe } from '@/lib/recipe/recipe';
@@ -46,7 +47,7 @@ export async function prepareActivity(a: Activity): Promise<Prepared> {
   const start = a.problem ? await bakeRecipe(scene, normalize(a.problem)) : scene;
 
   const c = document.createElement('canvas');
-  const e = new Engine(c);
+  const e = createEngine(c);
   try {
     if (a.referenceFromSolution) { e.setImage(start); e.setRecipe(normalize(a.solution)); }
     else { e.setImage(scene); e.setRecipe(normalize(a.target)); }

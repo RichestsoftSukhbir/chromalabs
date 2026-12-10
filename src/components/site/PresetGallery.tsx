@@ -1,5 +1,6 @@
 'use client';
 
+import { createEngine } from '@/lib/engine/create';
 import Link from 'next/link';
 import { LockKeyhole } from 'lucide-react';
 import { FieldSelect } from '@/components/ui/FieldSelect';
@@ -38,7 +39,7 @@ export function PresetGallery() {
       const image = sourceId === 'own' && own ? own.image : await loadScene(sourceId).catch(() => null);
       if (!image || cancelled) return;
       let engine: Engine;
-      try { engine = new Engine(document.createElement('canvas')); } catch { return; }
+      try { engine = createEngine(document.createElement('canvas')); } catch { return; }
       try {
         engine.setImage(image);
         const c = document.createElement('canvas');

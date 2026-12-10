@@ -37,7 +37,7 @@ export function GroupsPanel() {
         {groups.map((g) => {
           const count = doc.layers.filter((l) => l.groupId === g.id).length;
           return <li key={g.id} className={`cx-group-item ${activeGroup === g.id ? 'is-active' : ''}`}
-            onContextMenu={(e) => { e.preventDefault(); UI().setMenu({ kind: 'group', id: g.id, x: e.clientX, y: e.clientY, doc: null }); }}>
+            onContextMenu={(e) => { e.preventDefault(); UI().setMenu({ kind: 'layerGroup', id: g.id, x: e.clientX, y: e.clientY, doc: null }); }}>
             <button type="button" className="cx-eye" aria-label={`${g.visible ? 'Hide' : 'Show'} ${g.name}`} title={g.visible ? 'Hide group' : 'Show group'}
               onClick={() => A.updateGroup(g.id, { visible: !g.visible })}><Icon name={g.visible ? 'eye' : 'eyeSlash'} size={14} /></button>
             {renaming === g.id ? (
@@ -51,7 +51,7 @@ export function GroupsPanel() {
               </button>
             )}
             <button type="button" className="cx-eye" aria-label={`Group options for ${g.name}`} title="Group options"
-              onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); UI().setMenu({ kind: 'group', id: g.id, x: r.right, y: r.bottom + 4, doc: null, align: 'left' }); }}>
+              onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); UI().setMenu({ kind: 'layerGroup', id: g.id, x: r.right, y: r.bottom + 4, doc: null, align: 'left' }); }}>
               <Icon name="dots" size={14} /></button>
             <button type="button" className="cx-eye" aria-label={`Delete ${g.name} and its layers`} title="Delete group and its layers"
               onClick={() => A.deleteGroup(g.id, true)}><Icon name="trash" size={14} /></button>

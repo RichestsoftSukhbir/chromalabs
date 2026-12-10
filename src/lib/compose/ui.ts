@@ -9,14 +9,16 @@ export type DialogId =
   | { id: 'colorRange' } | { id: 'modify'; kind: 'expand' | 'contract' | 'feather' | 'border' | 'smooth' }
   | { id: 'fill' } | { id: 'stroke' } | { id: 'skyReplace' } | { id: 'matchColor' } | { id: 'depthBlur' } | { id: 'skinSmooth' }
   | { id: 'denoise' } | { id: 'harmonize' } | { id: 'layerStyle'; tab: 'shadow' | 'stroke' | 'glow' } | { id: 'exportLayers' }
-  | { id: 'renameLayer'; layerId: string };
+  | { id: 'renameLayer'; layerId: string }
+  | { id: 'aiFog' } | { id: 'aiRelight' } | { id: 'aiBackground' }
+  | { id: 'psdLoss'; losses: string[] } | { id: 'saveFailed'; error: string } | { id: 'sampleFailed'; sample: string; name: string } | { id: 'sendDevelop' };
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type Xf = { layerId: string; box: Box; m: DOMMatrix };
 export type ViewCmd = { kind: 'fit' | 'actual' | 'in' | 'out'; n: number } | { kind: 'center'; x: number; y: number; zoom?: number; n: number };
 export type Anchor = { x: number; y: number; hin: { x: number; y: number } | null; hout: { x: number; y: number } | null };
 export type PenPath = { pts: Anchor[]; closed: boolean };
-export type MenuAt = { x: number; y: number; doc: { x: number; y: number } | null; kind: 'canvas' | 'layer' | 'tool' | 'group' | 'brush' | 'adjustments' | 'dock'; id?: string; align?: 'left' | 'above' };
+export type MenuAt = { x: number; y: number; doc: { x: number; y: number } | null; kind: 'canvas' | 'layer' | 'tool' | 'group' | 'layerGroup' | 'brush' | 'adjustments' | 'dock'; id?: string; align?: 'left' | 'above' };
 
 type UI = {
   dialog: DialogId | null;
@@ -33,6 +35,9 @@ type UI = {
   viewRect: Box | null;
   menu: MenuAt | null;
   setPath: (p: PenPath | null) => void;
+  /** Areas painted with the AI remove brush, waiting to be removed together (red, document size). */
+  removeMask: HTMLCanvasElement | null;
+  setRemoveMask: (c: HTMLCanvasElement | null) => void;
   setGuides: (g: { v: number[]; h: number[] }) => void;
   setRulers: (v: boolean) => void;
   setMenu: (m: MenuAt | null) => void;
@@ -51,6 +56,8 @@ export const useComposeUI = create<UI>()((set, get) => ({
   dialog: null, xf: null, crop: null, viewCmd: null, zoom: 1, cursor: null, panels: false,
   path: null, guides: { v: [], h: [] }, rulers: false, viewRect: null, menu: null,
   setPath: (path) => set({ path }),
+  removeMask: null,
+  setRemoveMask: (removeMask) => set({ removeMask }),
   setGuides: (guides) => set({ guides }),
   setRulers: (rulers) => set({ rulers }),
   setMenu: (menu) => set({ menu }),

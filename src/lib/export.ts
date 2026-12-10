@@ -3,6 +3,7 @@
 // Rendering, encoding and packaging for export. Encoders: the browser for JPEG/PNG/WebP/AVIF,
 // UTIF for TIFF, fflate for ZIP. JPEG exports can carry the edit recipe as XMP.
 
+import { createEngine } from '@/lib/engine/create';
 import { Engine, type ImageSource } from '@/lib/engine/engine';
 import { ENGINE_VERSION, outputSize, type Recipe } from '@/lib/recipe/recipe';
 import { explain } from '@/lib/recipe/explain';
@@ -151,7 +152,7 @@ export async function exportWithEngine(engine: Engine, recipe: Recipe, opts: Exp
 
 /** Renders one source + recipe in a throwaway engine (batch export, library actions). */
 export async function exportSource(source: ImageSource, recipe: Recipe, opts: ExportOptions): Promise<Blob> {
-  const e = new Engine(document.createElement('canvas'));
+  const e = createEngine(document.createElement('canvas'));
   try {
     e.setImage(source);
     return await exportWithEngine(e, recipe, opts);

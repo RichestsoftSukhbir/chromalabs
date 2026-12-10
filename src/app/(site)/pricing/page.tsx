@@ -13,11 +13,13 @@ import { resolveSubscription } from '@/lib/billing/account';
 import { ACCESS_COOKIE, billingConfig, billingStatus, isPro } from '@/lib/billing/stripe';
 import { razorpayConfig, razorpayStatus, subscriptionFromCookie, isRazorpayActive } from '@/lib/billing/razorpay';
 
-export const metadata: Metadata = { title: 'Plans & pricing', description: 'Compare ChromaLab Free, Pro, and the planned Creator tier. View prices in Indian rupees.' };
+export const metadata: Metadata = { title: 'Plans & pricing', description: 'Compare ChromaLab Free and Pro. On-device AI cutouts and object select are free; Pro adds AI remove, AI lens blur, relight, fog and Smart Grade. Prices in Indian rupees.' };
 
 const questions = [
-  { question: 'Can I edit RAW and batch export on Free?', answer: 'Yes. The RAW editor, local Library, four photo utilities, full-resolution exports, and manual batch export are included on Free.' },
-  { question: 'What does Pro add today?', answer: 'Pro adds Smart Grade, saved export recipes, contact sheets, three downloadable Studio grades, and three advanced grading labs.' },
+  { question: 'Can I edit RAW and batch export on Free?', answer: 'Yes. The RAW editor, local Library, Compose layered editor, photo utilities, full-resolution exports, and manual batch export are included on Free.' },
+  { question: 'Which AI tools are free?', answer: 'AI remove background with clean edges, AI object select, AI select subject, foreground and background, AI backgrounds, AI crop to subject, and AI masks in Develop are free. They run on your device; the model downloads once.' },
+  { question: 'What does Pro add today?', answer: 'Pro adds AI remove, AI lens blur, AI relight and AI fog, content-aware fill, Smart Grade, sky replacement, skin smoothing, denoise, super zoom, saved export recipes, contact sheets, three downloadable Studio grades, and three advanced grading labs.' },
+  { question: 'Are my photos uploaded for AI?', answer: 'No. Every AI tool runs in your browser. Only the model files are downloaded, once, and then cached by your browser.' },
   { question: 'When can I buy Creator?', answer: 'Creator is a planned tier for storefronts, analytics, client proofing, collaboration, and expanded storage. It does not have a checkout or release date yet.' },
   { question: 'Where is my work saved?', answer: 'Photos, edits, and Academy progress are stored on the device you use. Your Pro recovery code restores paid access on another browser.' },
   { question: 'How do I manage or cancel my subscription?', answer: 'Use Account and billing for the current Razorpay subscription flow, or restore with a recovery code. A ChromaLab account is optional.' },
@@ -28,7 +30,7 @@ export default function Pricing({ searchParams }: PageProps<'/pricing'>) {
     <div className="site-frame pricing-page">
       <p className="eyebrow mb-3">Plans</p>
       <h1 className="section-title">Choose your Studio plan.</h1>
-      <p className="mt-4 max-w-2xl text-base text-fg-2">Develop RAW photos, manage your Library, and export for free. Pro adds local Smart Grade correction, reusable delivery settings, contact sheets, and advanced grading labs. Prices are in INR.</p>
+      <p className="mt-4 max-w-2xl text-base text-fg-2">Develop RAW photos, work in layers, and use on-device AI cutouts and object select for free. Pro adds AI remove, AI lens blur, relight and fog, Smart Grade, reusable delivery settings, contact sheets, and advanced grading labs. Prices are in INR.</p>
       <Suspense fallback={<PricingPlans />}>
         <Plans searchParams={searchParams} />
       </Suspense>

@@ -85,6 +85,7 @@ function hsvToHex(h: number, s: number, v: number) {
   const f = (n: number) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
   return `#${[f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('')}`;
 }
+const SWATCHES = ['#000000', '#ffffff', '#7f7f7f', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff2d55', '#a2845e', '#f2e2c9', '#1c3a5f', '#2f6f5e'];
 const validHex = (s: string) => /^#?[0-9a-f]{6}$/i.test(s.trim());
 
 function drag(onMove: (x: number, y: number) => void, onEnd?: () => void) {
@@ -134,7 +135,7 @@ export function ColorPicker({ value, onChange, onCommit }: { value: string; onCh
           e.preventDefault();
           emit(h, Math.max(0, Math.min(1, s + m[e.key][0])), Math.max(0, Math.min(1, v + m[e.key][1]))); commit();
         }}>
-        <span className="cx-picker-dot" style={{ left: `${s * 100}%`, top: `${(1 - v) * 100}%`, background: hex }} />
+        <span className="cx-picker-dot" style={{ left: `clamp(7px, ${s * 100}%, calc(100% - 7px))`, top: `clamp(7px, ${(1 - v) * 100}%, calc(100% - 7px))`, background: hex }} />
       </div>
       <div className="cx-picker-hue" role="slider" aria-label="Hue" aria-valuemin={0} aria-valuemax={360} aria-valuenow={Math.round(h)} tabIndex={0}
         onPointerDown={(e) => drag((x) => emit(x * 360, s, v), commit)(e)}
@@ -143,22 +144,38 @@ export function ColorPicker({ value, onChange, onCommit }: { value: string; onCh
           e.preventDefault();
           emit((h + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 15 : 2) + 360) % 360, s, v); commit();
         }}>
-        <span className="cx-picker-thumb" style={{ left: `${(h / 360) * 100}%` }} />
+        <span className="cx-picker-thumb" style={{ left: `clamp(7px, ${(h / 360) * 100}%, calc(100% - 7px))` }} />
       </div>
       <div className="cx-picker-row">
         <span className="cx-picker-now" style={{ background: hex }} aria-hidden="true" />
-        <input className="cx-picker-hex mono" aria-label="Hex color" value={hex} spellCheck={false}
-          onChange={(e) => {
-            setHex(e.target.value);
-            if (validHex(e.target.value)) { const c = `#${e.target.value.trim().replace('#', '').toLowerCase()}`; last.current = c; setHsv(hexToHsv(c)); onChange(c); }
-          }}
-          onBlur={() => { if (!validHex(hex)) setHex(last.current); else commit(); }}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }} />
+        <label className="cx-picker-field cx-picker-hexfield"><span>Hex</span>
+          <input className="cx-picker-hex mono" aria-label="Hex color" value={hex.replace('#', '')} spellCheck={false} maxLength={7}
+            onChange={(e) => {
+              const raw = e.target.value.trim().replace('#', '');
+              setHex(`#${raw}`);
+              if (validHex(raw)) { const c = `#${raw.toLowerCase()}`; last.current = c; setHsv(hexToHsv(c)); onChange(c); }
+            }}
+            onBlur={() => { if (!validHex(hex)) setHex(last.current); else commit(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }} />
+        </label>
       </div>
-      {!!recent.length && <div className="cx-picker-recent" aria-label="Recent colors">
-        {recent.slice(0, 12).map((c) => <button key={c} type="button" style={{ background: c }} aria-label={c} title={c}
+      <div className="cx-picker-rgb">
+        {(['R', 'G', 'B'] as const).map((ch, ci) => {
+          const n = parseInt((validHex(hex) ? hex : hsvToHex(h, s, v)).replace('#', ''), 16);
+          const val = (n >> (16 - ci * 8)) & 255;
+          return <NumberBox key={ch} label={ch} min={0} max={255} width={44} value={val}
+            onChange={(v) => {
+              const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+              rgb[ci] = Math.round(Math.max(0, Math.min(255, v)));
+              const c = `#${rgb.map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+              const hv = hexToHsv(c); emit(hv[0], hv[1], hv[2]);
+            }} onCommit={commit} />;
+        })}
+      </div>
+      <div className="cx-picker-swatches" aria-label="Colors">
+        {[...new Set([...recent.slice(0, 6), ...SWATCHES])].slice(0, 16).map((c) => <button key={c} type="button" style={{ background: c }} aria-label={c} title={c}
           onClick={() => { const n = hexToHsv(c); emit(n[0], n[1], n[2]); commit(); }} />)}
-      </div>}
+      </div>
     </div>
   );
 }

@@ -1,10 +1,11 @@
 'use client';
 
+import { createEngine } from '@/lib/engine/create';
 import { useEditor } from '@/store/editor';
 import { toast } from '@/components/ui/Toast';
 import { ENGINE_VERSION, cloneRecipe, defaultRecipe, fitCropToRotation, frameSize, normalize, pickGroups, type Recipe, type SettingGroupId } from '@/lib/recipe/recipe';
 import { loadScene, getScene } from '@/lib/scenes';
-import { Engine, type ImageSource } from '@/lib/engine/engine';
+import { type ImageSource } from '@/lib/engine/engine';
 import { autoStraighten, autoTone, dHash, detectDust, exposureFusion, sharpness, type Pixels } from '@/lib/analysis';
 import { decodeRaw, isRawName } from '@/lib/raw';
 import { sceneFeatures } from '@/lib/brain';
@@ -283,7 +284,7 @@ export const syncSettings = (from: Recipe, ids: string[], groups: SettingGroupId
 
 /** Re-renders library thumbnails after batch changes. */
 export async function refreshThumbnails(ids: string[]) {
-  const e = new Engine(document.createElement('canvas'));
+  const e = createEngine(document.createElement('canvas'));
   try {
     for (const id of ids) {
       const p = await storage.getProject(id);

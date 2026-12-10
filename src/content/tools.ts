@@ -2,6 +2,7 @@ import { conversions, conversionEntry, formatHubs, formatHubEntry } from './conv
 import type { ImageOutput, ImageSource } from '@/lib/image-formats';
 
 export const toolGroups = [
+  { id: 'ai', label: 'AI photo tools', description: 'On-device AI for cutouts and enhancement. Photos never leave your browser.' },
   { id: 'images', label: 'Image utilities', description: 'Prepare images for the web, email, and uploads.' },
   { id: 'convert', label: 'Format converters', description: 'Change file formats while keeping your files on your device.' },
   { id: 'photo', label: 'Photo & color', description: 'Read exposure, extract colors, and inspect camera files and presets.' },
@@ -13,7 +14,7 @@ export type PdfOperation = 'create' | 'merge' | 'split' | 'organize' | 'edit' | 
 type Engine =
   | { kind: 'image'; mode: 'convert' | 'compress' | 'resize'; source?: ImageSource; output?: ImageOutput }
   | { kind: 'pdf'; operation: PdfOperation; imageSource?: ImageSource }
-  | { kind: 'histogram' | 'palette' | 'xmp' };
+  | { kind: 'histogram' | 'palette' | 'xmp' | 'bgremove' | 'enhance' };
 
 export type ToolEntry = {
   slug: string;
@@ -37,6 +38,30 @@ const staticFrames = 'Use a still image. Animated files are converted as a singl
 const localFiles = { question: 'Are my files uploaded?', answer: 'File processing runs in your browser. The tool does not send your input files to ChromaLab.' };
 
 const featuredTools: readonly ToolEntry[] = [
+  {
+    slug: 'background-remover', group: 'ai', name: 'AI background remover', title: 'Free AI background remover',
+    intro: 'Remove the background from a photo of a person, pet or product in seconds. The AI runs in your browser, so the photo is never uploaded.',
+    engine: { kind: 'bgremove' },
+    steps: ['Drop a photo or try the sample.', 'The AI finds the subject and cleans the old background color out of the edges.', 'Keep it transparent or pick a white, colored or blurred background, then download PNG or JPG.'],
+    guide: { title: 'Get the cleanest cutout', text: 'Photos where the subject is in focus and clearly separated from the background give the crispest edges. Fine hair works best against a plain background. For tricky spots, choose Refine in Compose to paint on the mask.' },
+    faqs: [
+      { question: 'Is the background remover free?', answer: 'Yes. AI background removal is free, with no watermark and no sign-in.' },
+      { question: 'Are my photos uploaded?', answer: 'No. The AI model downloads to your browser once and runs on your device. Your photo is never sent to ChromaLab or anyone else.' },
+      { question: 'Why is the first run slower?', answer: 'The first time, the browser downloads the AI model (about 44 to 115 MB depending on your device). After that it is cached and starts quickly.' },
+    ],
+  },
+  {
+    slug: 'image-enhancer', group: 'ai', name: 'AI image enhancer', title: 'Free AI image enhancer',
+    intro: 'Fix dull light and color casts, clean noise, sharpen details and upscale small photos 2× with AI, right in your browser.',
+    engine: { kind: 'enhance' },
+    steps: ['Drop a photo or try the sample.', 'Compare the enhanced result with the original using the slider.', 'Adjust the strength or switch steps on and off, then download.'],
+    guide: { title: 'What the enhancer changes', text: 'It sets black and white points from the photo itself, neutralises color casts, adds gentle contrast and vibrance, smooths noise while keeping edges, and sharpens fine detail. AI upscale doubles the resolution of photos up to 1600 px using a trained super-resolution model.' },
+    faqs: [
+      { question: 'Will it change my original?', answer: 'No. You download a new file; the original stays untouched.' },
+      { question: 'Are my photos uploaded?', answer: 'No. Everything runs in your browser, including the AI upscaler.' },
+      { question: 'Why is AI upscale limited to smaller photos?', answer: 'Upscaling runs on your device. Photos up to 1600 px on the long side double in a reasonable time; larger photos already have enough resolution for most uses.' },
+    ],
+  },
   {
     slug: 'compress-image', group: 'images', name: 'Compress image', title: 'Image compressor',
     intro: 'Make photos smaller for websites, email attachments, and upload limits. Keep the original pixel dimensions and compare file sizes before downloading.',

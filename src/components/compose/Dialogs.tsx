@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { AppModal } from '@/components/ui/AppModal';
@@ -8,6 +9,7 @@ import { ProBadge } from '@/components/ui/ProGate';
 import { toast } from '@/components/ui/Toast';
 import { download, slug } from '@/lib/editor-actions';
 import * as A from '@/lib/compose/actions';
+import * as AI from '@/lib/compose/ai-actions';
 import { FILTERS, defaultAdjustment, labelOf, runFilter, type Adjustment } from '@/lib/compose/adjust';
 import { activeLayer, ctx2d, isRaster, makeCanvas, replaceLayer, type Doc, type Styles } from '@/lib/compose/doc';
 import { decodeToCanvas } from '@/lib/compose/files';
@@ -17,6 +19,7 @@ import { useComposeUI, type DialogId } from '@/lib/compose/ui';
 import { AdjustControls } from './Panels';
 import { Check, ColorField, NumberBox, Select, Slider } from './Controls';
 import { NewDocDialog } from './NewDocDialog';
+import { closeDocument, saveProjectFile, savePsd } from '@/lib/compose/save';
 
 const S = () => useCompose.getState();
 const close = () => { S().setOv({}); useComposeUI.getState().setDialog(null); };
@@ -375,13 +378,127 @@ function OneSlider({ title, label, def, min, max, suffix, run, preview }: { titl
 }
 
 function DepthDialog() {
-  const [amount, setAmount] = useState(24), [falloff, setFalloff] = useState(60);
-  usePreview(() => { void A.depthBlur(amount, falloff, true); }, [amount, falloff]);
+  const [amount, setAmount] = useState(24), [auto, setAuto] = useState(true), [focus, setFocus] = useState(80), [range, setRange] = useState(18);
+  usePreview(() => { void AI.aiDepthBlur(amount, auto ? null : focus, range, true); }, [amount, auto, focus, range]);
   return (
-    <Panel title="Depth blur" pro onOk={async () => { S().setOv({}); useComposeUI.getState().setDialog(null); await A.depthBlur(amount, falloff); }}>
+    <Panel title="AI lens blur" pro onOk={async () => { S().setOv({}); useComposeUI.getState().setDialog(null); await AI.aiDepthBlur(amount, auto ? null : focus, range); }}>
       <Field label="Blur strength" value={amount} min={2} max={80} suffix="px" onChange={setAmount} />
-      <Field label="Haze with distance" value={falloff} min={0} max={100} onChange={setFalloff} />
-      <p className="muted cx-note">Keeps the main subject sharp and blurs the background more the farther it seems.</p>
+      <Check label="Focus on the subject (AI)" checked={auto} onChange={setAuto} />
+      {!auto && <Field label="Focus distance (far to near)" value={focus} min={0} max={100} onChange={setFocus} />}
+      <Field label="Focus range" value={range} min={2} max={60} onChange={setRange} />
+      <p className="muted cx-note">The AI finds the subject and how far away everything is, then blurs like a fast lens: the subject stays sharp, the background melts away with distance and bright spots turn into bokeh.</p>
+    </Panel>
+  );
+}
+
+function FogDialog() {
+  const [density, setDensity] = useState(55), [color, setColor] = useState('#d9dde2');
+  usePreview(() => { void AI.aiFog(density, color, true); }, [density, color]);
+  return (
+    <Panel title="AI fog" pro onOk={async () => { S().setOv({}); useComposeUI.getState().setDialog(null); await AI.aiFog(density, color); }}>
+      <Field label="Density" value={density} min={0} max={100} onChange={setDensity} />
+      <ColorField label="Fog color" value={color} onChange={setColor} />
+      <p className="muted cx-note">Haze builds up with distance, the way real fog does, using the AI&apos;s depth estimate.</p>
+    </Panel>
+  );
+}
+
+function RelightDialog() {
+  const [angle, setAngle] = useState(135), [strength, setStrength] = useState(45), [warmth, setWarmth] = useState(20);
+  usePreview(() => { void AI.aiRelight(angle, strength, warmth, true); }, [angle, strength, warmth]);
+  return (
+    <Panel title="AI relight" pro onOk={async () => { S().setOv({}); useComposeUI.getState().setDialog(null); await AI.aiRelight(angle, strength, warmth); }}>
+      <Field label="Light direction" value={angle} min={0} max={360} suffix="°" onChange={setAngle} />
+      <Field label="Strength" value={strength} min={0} max={100} onChange={setStrength} />
+      <Field label="Warmth" value={warmth} min={-100} max={100} onChange={setWarmth} />
+      <p className="muted cx-note">The AI reads the shape of the scene from depth and lights its surfaces from the direction you choose.</p>
+    </Panel>
+  );
+}
+
+function PsdLossDialog({ losses }: { losses: string[] }) {
+  return (
+    <AppModal open onClose={close} heading="Some layers will not stay editable in PSD" className="cx-dialog is-wide">
+      <div className="app-modal-form cx-dialog-body">
+        <p>Photoshop files cannot hold everything this document uses:</p>
+        <ul className="cx-loss-list">{losses.map((l) => <li key={l}>{l}</li>)}</ul>
+        <p className="muted">Text layers, masks, groups, blend modes and supported adjustments stay editable. To keep everything exactly as it is, save a ChromaLab project file as well; it opens in Compose with every layer intact.</p>
+        <footer className="app-modal-actions cx-dialog-foot">
+          <button type="button" className="btn btn-quiet" onClick={close}>Cancel</button>
+          <button type="button" className="btn btn-secondary" onClick={() => { close(); void saveProjectFile(); }}>Save project file</button>
+          <button type="button" className="btn btn-primary" autoFocus onClick={() => { close(); void saveProjectFile().then(() => savePsd(true)); }}>Save both</button>
+          <button type="button" className="btn btn-quiet" onClick={() => { close(); void savePsd(true); }}>PSD only</button>
+        </footer>
+      </div>
+    </AppModal>
+  );
+}
+
+function SendDevelopDialog() {
+  const router = useRouter();
+  return (
+    <AppModal open onClose={close} heading="Open a flattened copy in Develop?" className="cx-dialog">
+      <div className="app-modal-form cx-dialog-body">
+        <p>Develop edits single photos, so the copy is flattened: layers, masks, text and transparency are merged onto white.</p>
+        <p className="muted">This document stays as it is in Compose and in your recent documents.</p>
+        <footer className="app-modal-actions cx-dialog-foot">
+          <button type="button" className="btn btn-quiet" onClick={close}>Cancel</button>
+          <button type="button" className="btn btn-primary" autoFocus onClick={() => { close(); void import('./Compose').then((m) => m.sendToDevelop((href) => router.push(href))); }}>Open copy in Develop</button>
+        </footer>
+      </div>
+    </AppModal>
+  );
+}
+
+function SampleFailedDialog({ sample, name }: { sample: string; name: string }) {
+  return (
+    <AppModal open onClose={close} heading="Couldn't load this sample" className="cx-dialog">
+      <div className="app-modal-form cx-dialog-body">
+        <p>{name} did not download. Check the connection and try again, or open one of your own photos.</p>
+        <footer className="app-modal-actions cx-dialog-foot">
+          <button type="button" className="btn btn-quiet" onClick={() => { close(); document.getElementById('cx-open')?.click(); }}>Open your own photo</button>
+          <button type="button" className="btn btn-primary" autoFocus onClick={() => { close(); void import('./Compose').then((m) => m.openSample(sample)); }}>Retry</button>
+        </footer>
+      </div>
+    </AppModal>
+  );
+}
+
+function SaveFailedDialog({ error }: { error: string }) {
+  return (
+    <AppModal open onClose={close} heading="Your latest changes are not saved yet" className="cx-dialog is-wide">
+      <div className="app-modal-form cx-dialog-body">
+        <p>The document is still open, so nothing is lost. Saving to this device failed: {error}</p>
+        <p className="muted">Download a backup to keep every layer, or try again after freeing browser storage.</p>
+        <footer className="app-modal-actions cx-dialog-foot">
+          <button type="button" className="btn btn-quiet" onClick={() => { close(); S().close(); }}>Close without saving</button>
+          <button type="button" className="btn btn-secondary" onClick={() => void saveProjectFile()}>Download backup</button>
+          <button type="button" className="btn btn-quiet" onClick={close}>Keep editing</button>
+          <button type="button" className="btn btn-primary" autoFocus onClick={() => { close(); void closeDocument(); }}>Retry</button>
+        </footer>
+      </div>
+    </AppModal>
+  );
+}
+
+const BACKDROPS: { value: AI.BackdropKind; label: string }[] = [
+  { value: 'studio', label: 'Studio light' }, { value: 'gradient', label: 'Gradient' }, { value: 'color', label: 'Solid color' },
+  { value: 'blur', label: 'Blurred original' }, { value: 'none', label: 'Shadow only' },
+];
+
+function BackgroundDialog() {
+  const [b, setB] = useState<AI.Backdrop>({ kind: 'studio', color: '#f4f1ec', color2: '#cfc8bf', blur: 45, shadow: 45 });
+  const set = (p: Partial<AI.Backdrop>) => setB((o) => ({ ...o, ...p }));
+  return (
+    <Panel title="AI background" onOk={() => { AI.aiBackground(b); close(); }} ok="Add background">
+      <div className="cx-choice"><span>Backdrop</span><Select label="Backdrop" value={b.kind} options={BACKDROPS} onChange={(v) => set({ kind: v })} /></div>
+      {(b.kind === 'studio' || b.kind === 'gradient' || b.kind === 'color') && <div className="cx-row">
+        <ColorField label={b.kind === 'color' ? 'Color' : b.kind === 'studio' ? 'Light' : 'Top'} value={b.color} onChange={(c) => set({ color: c })} />
+        {b.kind !== 'color' && <ColorField label={b.kind === 'studio' ? 'Edges' : 'Bottom'} value={b.color2} onChange={(c) => set({ color2: c })} />}
+      </div>}
+      {b.kind === 'blur' && <Field label="Blur" value={b.blur} min={5} max={100} onChange={(v) => set({ blur: v })} />}
+      <Field label="Ground shadow" value={b.shadow} min={0} max={100} onChange={(v) => set({ shadow: v })} />
+      <p className="muted cx-note">Adds new layers under the selected cut-out, so you can change or delete them later. Run AI remove background first.</p>
     </Panel>
   );
 }
@@ -480,6 +597,13 @@ function DialogSwitch({ d }: { d: DialogId }) {
     case 'skyReplace': return <SkyDialog />;
     case 'matchColor': return <MatchDialog />;
     case 'depthBlur': return <DepthDialog />;
+    case 'aiFog': return <FogDialog />;
+    case 'aiRelight': return <RelightDialog />;
+    case 'aiBackground': return <BackgroundDialog />;
+    case 'psdLoss': return <PsdLossDialog losses={d.losses} />;
+    case 'saveFailed': return <SaveFailedDialog error={d.error} />;
+    case 'sendDevelop': return <SendDevelopDialog />;
+    case 'sampleFailed': return <SampleFailedDialog sample={d.sample} name={d.name} />;
     case 'skinSmooth': return <OneSlider title="Skin smoothing" label="Smoothness" def={50} min={0} max={100} preview run={(v, p) => A.skinSmoothing(v, p)} />;
     case 'denoise': return <OneSlider title="Denoise" label="Strength" def={50} min={1} max={100} run={(v) => A.denoise(v)} />;
     case 'harmonize': return <OneSlider title="Harmonize" label="Amount" def={70} min={0} max={100} suffix="%" run={(v) => A.harmonize(v)} />;

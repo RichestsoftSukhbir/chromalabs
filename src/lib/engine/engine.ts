@@ -479,7 +479,8 @@ export class Engine {
 /** Runs a recipe over a source once and returns a new canvas at full output size. */
 export async function bakeRecipe(source: ImageSource, recipe: Recipe): Promise<HTMLCanvasElement> {
   const c = document.createElement('canvas');
-  const e = new Engine(c);
+  let e: Engine;
+  try { e = new Engine(c); } catch { e = new (await import('./cpu-engine')).CpuEngine(c) as unknown as Engine; }
   try {
     e.setImage(source);
     e.setRecipe(recipe);

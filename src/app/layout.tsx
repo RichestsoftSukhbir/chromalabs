@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import Script from 'next/script';
 import { HintProvider } from '@/components/ui/Hint';
+import { TooltipLayer } from '@/components/ui/TooltipLayer';
 import { publicOrigin } from '@/lib/auth/config';
 import './globals.css';
 
@@ -43,7 +44,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={interTight.variable}>
       <body>
-        <HintProvider>{children}</HintProvider>
+        <HintProvider>{children}<TooltipLayer /></HintProvider>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
         <Script id="microsoft-clarity" strategy="afterInteractive">
           {`

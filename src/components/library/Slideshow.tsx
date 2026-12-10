@@ -1,5 +1,6 @@
 'use client';
 
+import { createEngine } from '@/lib/engine/create';
 import { useEffect, useRef, useState } from 'react';
 import { FieldSelect } from '@/components/ui/FieldSelect';
 import { Icon } from '@/components/ui/Icon';
@@ -18,7 +19,7 @@ export function Slideshow({ items, onClose }: { items: ProjectRecord[]; onClose:
   const engine = useRef<Engine | null>(null);
 
   useEffect(() => {
-    engine.current = new Engine(document.createElement('canvas'));
+    engine.current = createEngine(document.createElement('canvas'));
     ref.current?.requestFullscreen?.().catch(() => undefined);
     return () => { engine.current?.dispose(); if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined); };
   }, []);

@@ -219,14 +219,22 @@ export function renderDoc(out: HTMLCanvasElement, doc: Doc, v: View, ov: Overrid
     if (base.kind === 'adjust') { adjustInto(comp, base, v, ov, 1, base.opacity / 100); continue; }
     const group = drawRaster(base, v, w, h, ov, 1);
     const gg = ctx2d(group);
+    // the base layer's shape, kept aside so each clipped layer can be confined to it
+    let shape: HTMLCanvasElement | null = null;
     for (const c of clipped) {
       if (!shown(c)) continue;
+      if (!shape) { shape = temp(w, h, 8); ctx2d(shape).drawImage(group, 0, 0); }
       if (c.kind === 'adjust') { adjustInto(group, c, v, ov, 3, c.opacity / 100); continue; }
       const layer = drawRaster(c, v, w, h, ov, 3);
+      // confine to the base, then blend with the clipped layer's own mode and opacity
+      const masked = temp(w, h, 9), mg = ctx2d(masked);
+      mg.drawImage(layer, 0, 0);
+      mg.globalCompositeOperation = 'destination-in';
+      mg.drawImage(shape, 0, 0);
       gg.setTransform(1, 0, 0, 1, 0, 0);
-      gg.globalAlpha = c.opacity / 100;
-      gg.globalCompositeOperation = 'source-atop';
-      gg.drawImage(layer, 0, 0);
+      gg.globalAlpha = (c.opacity / 100) * ((c.fillOpacity ?? 100) / 100);
+      gg.globalCompositeOperation = compositeOp(c.blend);
+      gg.drawImage(masked, 0, 0);
       gg.globalAlpha = 1; gg.globalCompositeOperation = 'source-over';
     }
     const styled = ov.style?.layerId === base.id ? { ...base, ...ov.style.values } : base;

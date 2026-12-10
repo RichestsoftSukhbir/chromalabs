@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { ArrowUpRight, FileText, Images, Search, SwatchBook, Repeat2 } from 'lucide-react';
+import { ArrowUpRight, FileText, Images, Search, Sparkles, SwatchBook, Repeat2 } from 'lucide-react';
 import { toolGroups, tools } from '@/content/tools';
 import { conversions, formatHubs } from '@/content/converters';
 import { imageFormats } from '@/lib/image-formats';
 import { ConversionLinks } from './ConverterLinks';
 
-const groupIcons = { images: Images, convert: Repeat2, photo: SwatchBook, pdf: FileText };
+const groupIcons = { ai: Sparkles, images: Images, convert: Repeat2, photo: SwatchBook, pdf: FileText };
 const popularConverters = new Set(['image-converter', 'raw-to-jpg', 'png-to-webp', 'heic-to-jpg', 'jpg-to-png', 'svg-to-png']);
 const previousAnchors: Record<string, string> = {
   'resize-image': 'resize', 'photo-histogram': 'exposure', 'color-palette-from-image': 'palette', 'xmp-viewer': 'xmp',

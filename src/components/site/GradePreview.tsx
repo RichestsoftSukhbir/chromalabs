@@ -1,5 +1,6 @@
 'use client';
 
+import { createEngine } from '@/lib/engine/create';
 import Image from 'next/image';
 import { ChevronsLeftRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -26,7 +27,7 @@ function Comparison({ scene, recipe, label }: { scene: string; recipe: DeepParti
     const c = canvasRef.current;
     if (!c || !supported) return;
     let engine: Engine;
-    try { engine = new Engine(c); } catch {
+    try { engine = createEngine(c); } catch {
       const frame = requestAnimationFrame(() => setStatus('failed'));
       return () => cancelAnimationFrame(frame);
     }

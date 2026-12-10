@@ -47,5 +47,7 @@ export const PRO_TOOLS = {
   denoise: 'Denoise',
   styleMemory: 'Style memory',
   smartMasks: 'High-detail subject and sky masks',
+  aiFog: 'AI fog',
+  aiRelight: 'AI relight',
 } as const;
 export type ProTool = keyof typeof PRO_TOOLS;

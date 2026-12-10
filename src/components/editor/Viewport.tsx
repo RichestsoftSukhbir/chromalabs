@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createEngine, isBasicEngine } from '@/lib/engine/create';
+import { BASIC_MODE_NOTE } from '@/lib/engine/cpu-engine';
 import { Engine } from '@/lib/engine/engine';
 import { useEditor } from '@/store/editor';
 import { pickWhiteBalance } from '@/lib/editor-actions';
@@ -26,6 +28,7 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<{ detail: string; interrupted: boolean } | null>(null);
+  const [basicMode, setBasicMode] = useState(false);
   const [zoomLabel, setZoomLabel] = useState('—');
   const [geo, setGeo] = useState<Geo | null>(null);
   const hasImage = useEditor((s) => !!s.image);
@@ -40,7 +43,8 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
     const stage = stageRef.current!, canvas = canvasRef.current!;
     let engine: Engine;
     try {
-      engine = new Engine(canvas);
+      // without WebGL 2 this falls back to the basic processor engine instead of failing
+      engine = createEngine(canvas);
     } catch (e) {
       let active = true;
       const detail = e instanceof Error ? e.message : 'The graphics engine could not start.';
@@ -48,6 +52,8 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
       return () => { active = false; };
     }
     useEditor.getState().setEngine(engine);
+    const basic = isBasicEngine(engine);
+    queueMicrotask(() => setBasicMode(basic));
     const cur = useEditor.getState().image;
     if (cur) engine.setImage(cur);
 
@@ -283,6 +289,10 @@ export function Viewport({ empty, overlay }: { empty?: ReactNode; overlay?: Reac
         }}
       />
 
+      {basicMode && !error && <div className="basic-mode-note" role="status">
+        <strong>Basic mode</strong>
+        <span>This browser has no graphics acceleration, so Develop runs on the processor. {BASIC_MODE_NOTE}</span>
+      </div>}
       {error ? <div className="empty"><div className="empty-card">
         <h1>{error.interrupted ? 'Graphics connection lost' : 'Studio couldn’t start graphics'}</h1>
         <p>{error.interrupted

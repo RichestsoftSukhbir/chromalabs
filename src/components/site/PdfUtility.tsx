@@ -6,6 +6,9 @@ import type { PdfOperation } from '@/content/tools';
 import { imageFormats, imagePickerAccept, matchesImageSource, sourceFormats, type ImageSource } from '@/lib/image-formats';
 import type { PdfNote } from '@/lib/pdf-tools';
 import { download } from '@/lib/editor-actions';
+import { CheckField } from '@/components/ui/CheckField';
+import { RangeField } from '@/components/ui/RangeField';
+import { NumberBox } from '@/components/compose/Controls';
 import { loadPdfPreview, renderPdfImage } from '@/lib/pdf-preview';
 import { LocalImagePreview } from './LocalImagePreview';
 import { PdfPagePreview } from './PdfPagePreview';
@@ -194,7 +197,7 @@ export function PdfUtility({ operation, imageSource }: { operation: PdfOperation
       <label className="utility-field">Pages to extract
         <input className="app-text-input" placeholder="1-3, 7" value={range} maxLength={500} onChange={(event) => setRange(event.target.value)} disabled={busy || separate} />
       </label>
-      <label className="utility-check"><input type="checkbox" checked={separate} onChange={(event) => setSeparate(event.target.checked)} disabled={busy} /> Download each page in a ZIP</label>
+      <CheckField label="Download each page in a ZIP" checked={separate} onChange={setSeparate} disabled={busy} />
     </div>}
     {source && operation === 'organize' && <>
       <div className="utility-actions">
@@ -214,19 +217,13 @@ export function PdfUtility({ operation, imageSource }: { operation: PdfOperation
           <input className="app-text-input" maxLength={160} value={draft.text} disabled={busy} onChange={(event) => setDraft({ ...draft, text: event.target.value })} />
         </label>
         <div className="utility-controls">
-          <label className="utility-field">Page
-            <input className="app-text-input" type="number" min="1" max={source.count} value={draft.page + 1}
-              onChange={(event) => setDraft({ ...draft, page: Math.max(0, Math.min(source.count - 1, Math.trunc(Number(event.target.value)) - 1)) })} disabled={busy} />
-          </label>
-          <label className="utility-field">Text size <output>{draft.size} pt</output>
-            <input type="range" min="8" max="48" value={draft.size} disabled={busy} onChange={(event) => setDraft({ ...draft, size: Number(event.target.value) })} />
-          </label>
-          <label className="utility-field">Left position <output>{draft.left}%</output>
-            <input type="range" min="0" max="100" value={draft.left} disabled={busy} onChange={(event) => setDraft({ ...draft, left: Number(event.target.value) })} />
-          </label>
-          <label className="utility-field">Top position <output>{draft.top}%</output>
-            <input type="range" min="0" max="100" value={draft.top} disabled={busy} onChange={(event) => setDraft({ ...draft, top: Number(event.target.value) })} />
-          </label>
+          <div className="utility-field">
+            <NumberBox label="Page" min={1} max={source.count} width={88} value={draft.page + 1} disabled={busy}
+              onChange={(v) => setDraft({ ...draft, page: Math.max(0, Math.min(source.count - 1, Math.trunc(v) - 1)) })} />
+          </div>
+          <RangeField label="Text size" min={8} max={48} value={draft.size} suffix=" pt" disabled={busy} onChange={(v) => setDraft({ ...draft, size: v })} />
+          <RangeField label="Left position" min={0} max={100} value={draft.left} suffix="%" disabled={busy} onChange={(v) => setDraft({ ...draft, left: v })} />
+          <RangeField label="Top position" min={0} max={100} value={draft.top} suffix="%" disabled={busy} onChange={(v) => setDraft({ ...draft, top: v })} />
         </div>
         <Button type="button" variant="outline" disabled={busy || !draft.text.trim() || !Number.isInteger(draft.page) || notes.length >= 100} onClick={() => {
           setNotes([...notes, { ...draft, id: crypto.randomUUID(), text: draft.text.trim() }]);

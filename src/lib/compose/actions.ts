@@ -11,9 +11,11 @@ import {
   pixelLayer, pixelsOf, rasterize, replaceLayer, revealAllMask, uid, uniqueName, type Doc, type Layer, type LayerGroup, type PixelLayer, type RasterLayer, type Selection,
 } from './doc';
 import { flatten } from './render';
+import { isSmart, makeSmart, renderSmart, transformSmart, withSmart } from './smart';
+import { decontaminate } from './edges';
 import { allSel, bounds as selBounds, border, combine, expand, feather, fromFloat, invert, selCanvas, selFromPath, smooth, wand as wandSel, type SelectMode } from './selection';
 import { tracePath } from './path';
-import type { PenPath } from './ui';
+import { useComposeUI, type PenPath } from './ui';
 import { useCompose } from './store';
 import { modelAllowed, segmentForeground } from '@/lib/segment';
 import { usePro } from '@/lib/billing/use-pro';
@@ -26,7 +28,7 @@ const frame = () => new Promise<void>((r) => requestAnimationFrame(() => setTime
 
 export function current(): Doc | null { return S().doc; }
 
-function need(): Doc {
+export function need(): Doc {
   const d = S().doc;
   if (!d) throw new Error('No document is open.');
   return d;
@@ -50,8 +52,9 @@ function activeRaster(d: Doc, verb: string): RasterLayer | null {
 }
 
 /** Pixel layer covering the document, ready for an edit. Text and shapes are rasterized. */
-function editable(d: Doc, verb: string): PixelLayer | null {
+export function editable(d: Doc, verb: string): PixelLayer | null {
   const l = activeRaster(d, verb);
+  if (isSmart(l)) { toast(`${l.name} is a smart object. Filters are added as smart filters; to ${verb} its pixels directly, rasterize it first (Layer > Rasterize).`); return null; }
   return l ? coverDoc(d, rasterize(l)) : null;
 }
 
@@ -97,6 +100,26 @@ export function deleteLayer(id = need().activeId) {
   S().commit({ ...d, layers, activeId: layers[Math.max(0, at - 1)].id }, 'Delete layer');
 }
 
+/**
+ * Moves a layer by dx, dy as Photoshop does: linked masks move with it; when unlinked,
+ * only the pixels move, or only the mask when the mask is the edit target.
+ */
+export function moveOffsets(l: Layer, x0: number, y0: number, mx0: number, my0: number, dx: number, dy: number, maskTarget: boolean): Partial<Layer> {
+  const linked = l.mask?.linked !== false;
+  const movePixels = linked || !maskTarget, moveMask = !!l.mask && (linked || maskTarget);
+  return {
+    ...(isRaster(l) && movePixels ? { x: x0 + dx, y: y0 + dy } : {}),
+    mask: l.mask ? { ...l.mask, x: moveMask ? mx0 + dx : l.mask.x, y: moveMask ? my0 + dy : l.mask.y } : null,
+  } as Partial<Layer>;
+}
+
+export function toggleMaskLink(id: string) {
+  const d = need(), l = d.layers.find((x) => x.id === id);
+  if (!l?.mask) return;
+  const linked = l.mask.linked === false;
+  S().commit(replaceLayer(d, id, { mask: { ...l.mask, linked } }), linked ? 'Link mask' : 'Unlink mask');
+}
+
 export function setActive(id: string) { const d = need(); if (d.activeId !== id) S().patch({ ...d, activeId: id }); }
 
 export function updateLayer(id: string, patch: Partial<Layer>, label: string) {
@@ -115,6 +138,23 @@ export function moveLayer(id: string, to: number, targetGroup?: string | null) {
   if (from === at && l.groupId === groupId) return;
   layers.splice(at, 0, { ...l, groupId });
   S().commit({ ...d, layers }, 'Reorder layers');
+}
+
+/**
+ * Drops a layer just above or below another one in the stack (as seen in the Layers
+ * panel, top first), taking on that layer's group.
+ */
+export function placeLayer(id: string, targetId: string, where: 'above' | 'below') {
+  const d = need();
+  if (id === targetId) return;
+  const moving = d.layers.find((l) => l.id === id), target = d.layers.find((l) => l.id === targetId);
+  if (!moving || !target) return;
+  const rest = d.layers.filter((l) => l.id !== id);
+  const t = rest.findIndex((l) => l.id === targetId);
+  // the array runs bottom to top, so "above" means after the target
+  rest.splice(where === 'above' ? t + 1 : t, 0, { ...moving, groupId: target.groupId });
+  if (rest.every((l, i) => l === d.layers[i])) return;
+  S().commit({ ...d, layers: rest, activeId: id }, 'Move layer');
 }
 
 export function createGroup(layerId?: string) {
@@ -233,8 +273,46 @@ export function toggleClip() {
 
 export function rasterizeLayer() {
   const d = need(), l = activeLayer(d);
-  if (!l || !isRaster(l) || l.kind === 'pixel') return;
-  S().commit(replaceLayer(d, l.id, rasterize(l)), 'Rasterize layer');
+  if (!l || !isRaster(l) || (l.kind === 'pixel' && !l.smart)) return;
+  S().commit(replaceLayer(d, l.id, rasterize(l)), isSmart(l) ? 'Rasterize smart object' : 'Rasterize layer');
+}
+
+// ---------------------------------------------------------------------------
+// smart objects
+
+export function convertToSmartObject(id = need().activeId) {
+  const d = need(), l = d.layers.find((x) => x.id === id);
+  if (!l || !isRaster(l)) { toast('Choose a pixel, text or shape layer to convert.'); return; }
+  if (isSmart(l)) { toast(`${l.name} is already a smart object.`); return; }
+  S().commit(replaceLayer(d, l.id, makeSmart(rasterize(l))), 'Convert to smart object');
+}
+
+export function updateSmartFilter(layerId: string, filterId: string, patch: { visible?: boolean; remove?: boolean }) {
+  const d = need(), l = d.layers.find((x) => x.id === layerId);
+  if (!isSmart(l)) return;
+  const filters = patch.remove ? l.smart.filters.filter((f) => f.id !== filterId) : l.smart.filters.map((f) => (f.id === filterId ? { ...f, ...patch } : f));
+  S().commit(replaceLayer(d, l.id, withSmart(l, { ...l.smart, filters })), patch.remove ? 'Delete smart filter' : 'Toggle smart filter');
+}
+
+/** Swaps the original pixels of a smart object, keeping its placement and filters. */
+export function replaceSmartContents(source: HTMLCanvasElement) {
+  const d = need(), l = activeLayer(d);
+  if (!isSmart(l)) { toast('Select a smart object first.'); return; }
+  // fit the new picture into the old one's footprint
+  const old = l.smart.source, k = Math.min(old.width / source.width, old.height / source.height);
+  const fitted = makeCanvas(Math.max(1, Math.round(source.width * k)), Math.max(1, Math.round(source.height * k)));
+  const g = ctx2d(fitted); g.imageSmoothingQuality = 'high'; g.drawImage(source, 0, 0, fitted.width, fitted.height);
+  const shift = new DOMMatrix([1, 0, 0, 1, (old.width - fitted.width) / 2, (old.height - fitted.height) / 2]);
+  const m = new DOMMatrix(l.smart.m).multiply(shift);
+  S().commit(replaceLayer(d, l.id, withSmart(l, { ...l.smart, source: fitted, m: [m.a, m.b, m.c, m.d, m.e, m.f] })), 'Replace contents');
+}
+
+/** Undoes every transform on a smart object, back to its original size and spot. */
+export function resetSmartTransform() {
+  const d = need(), l = activeLayer(d);
+  if (!isSmart(l)) return;
+  const m = l.smart.m;
+  S().commit(replaceLayer(d, l.id, withSmart(l, { ...l.smart, m: [1, 0, 0, 1, Math.round(m[4]), Math.round(m[5])] })), 'Reset transform');
 }
 
 /** Renders a set of layers to one pixel layer. */
@@ -361,7 +439,7 @@ export function modifySelection(kind: 'expand' | 'contract' | 'feather' | 'borde
   setSelection(next, `${kind[0].toUpperCase()}${kind.slice(1)} selection`);
 }
 
-function docImg(d: Doc, sampleAll = true): Img {
+export function docImg(d: Doc, sampleAll = true): Img {
   if (sampleAll) {
     const c = flatten(d);
     return { data: ctx2d(c).getImageData(0, 0, c.width, c.height).data, width: c.width, height: c.height };
@@ -372,13 +450,13 @@ function docImg(d: Doc, sampleAll = true): Img {
   return { data: ctx2d(c).getImageData(0, 0, d.width, d.height).data, width: d.width, height: d.height };
 }
 
-const toSel = (m: SoftMask, d: Doc) => fromFloat(m.data, d.width, d.height);
+export const toSel = (m: SoftMask, d: Doc) => fromFloat(m.data, d.width, d.height);
 
 /**
  * Pixels for subject detection: the active layer alone when it is a placed image
  * (so its own border defines the background), otherwise the whole composite.
  */
-function subjectImg(d: Doc): Img {
+export function subjectImg(d: Doc): Img {
   const l = activeLayer(d);
   if (l && isRaster(l) && l.visible) {
     const c = makeCanvas(d.width, d.height), g = ctx2d(c);
@@ -395,7 +473,7 @@ function subjectImg(d: Doc): Img {
  * Subject mask from the on-device cutout model when the person allows it, otherwise
  * from the classical detector. `rect` limits the search to a box (Object selection).
  */
-async function findSubject(img: Img, useModel: boolean, rect?: { x: number; y: number; w: number; h: number }): Promise<SoftMask> {
+export async function findSubject(img: Img, useModel: boolean, rect?: { x: number; y: number; w: number; h: number }): Promise<SoftMask> {
   if (useModel) {
     try {
       const progress = (stage: string, p: number) => S().setBusy(stage === 'download' ? `Downloading the cutout model, ${Math.round(p)}% (once only)` : 'Finding the subject…');
@@ -426,6 +504,36 @@ export async function objectSelect(rect: { x: number; y: number; w: number; h: n
     const m = await findSubject(subjectImg(d), useModel, rect);
     const sel = toSel(m, d);
     if (!selBounds(sel)) { toast('Nothing distinct was found in that box. Try a tighter box.'); return; }
+    setSelection(sel, 'Object selection', mode);
+  });
+}
+
+/**
+ * Object selection, lasso mode: circle a subject loosely and the AI selects the object inside
+ * the loop, with clean edges, instead of the rough loop itself.
+ */
+export async function objectSelectLasso(pts: { x: number; y: number }[], mode: SelectMode) {
+  const d = need();
+  if (pts.length < 3) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  if (x1 - x0 < 6 || y1 - y0 < 6) return;
+  const grow = Math.max(6, Math.hypot(x1 - x0, y1 - y0) * 0.04);
+  const pad = grow * 2;
+  const rect = { x: Math.max(0, x0 - pad), y: Math.max(0, y0 - pad), w: 0, h: 0 };
+  rect.w = Math.min(d.width, x1 + pad) - rect.x; rect.h = Math.min(d.height, y1 + pad) - rect.y;
+  const useModel = await modelAllowed();
+  await busy('Finding the object…', async () => {
+    const m = await findSubject(subjectImg(d), useModel, rect);
+    // keep only what the loop encloses; the loop is grown a little so a tight loop does not clip the edges
+    const loop = makeCanvas(d.width, d.height), g = ctx2d(loop);
+    g.fillStyle = g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.lineWidth = grow * 2;
+    g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (const p of pts.slice(1)) g.lineTo(p.x, p.y); g.closePath(); g.fill(); g.stroke();
+    const a = g.getImageData(0, 0, d.width, d.height).data;
+    const data = new Float32Array(m.data.length);
+    for (let i = 0; i < data.length; i++) data[i] = m.data[i] * (a[i * 4 + 3] / 255);
+    const sel = toSel({ data, width: m.width, height: m.height }, d);
+    if (!selBounds(sel)) { toast('Nothing distinct was found inside the loop. Try circling the object a little more loosely.'); return; }
     setSelection(sel, 'Object selection', mode);
   });
 }
@@ -591,9 +699,15 @@ function transformLayerCanvas(l: RasterLayer, fn: (g: CanvasRenderingContext2D, 
   return { ...rasterize(l), canvas: c };
 }
 
+const aroundCentre = (l: RasterLayer, op: DOMMatrix) => {
+  const cx = l.x + l.canvas.width / 2, cy = l.y + l.canvas.height / 2;
+  return new DOMMatrix().translate(cx, cy).multiply(op).translate(-cx, -cy);
+};
+
 export function flipLayer(axis: 'h' | 'v') {
   const d = need(), l = activeRaster(d, 'flip');
   if (!l) return;
+  if (isSmart(l)) { applyTransform(l.id, aroundCentre(l, new DOMMatrix().scale(axis === 'h' ? -1 : 1, axis === 'v' ? -1 : 1))); return; }
   const next = transformLayerCanvas(l, (g, w, h) => { if (axis === 'h') { g.translate(w, 0); g.scale(-1, 1); } else { g.translate(0, h); g.scale(1, -1); } });
   S().commit(replaceLayer(d, l.id, next), axis === 'h' ? 'Flip horizontal' : 'Flip vertical');
 }
@@ -601,6 +715,7 @@ export function flipLayer(axis: 'h' | 'v') {
 export function rotateLayer(deg: 90 | -90 | 180) {
   const d = need(), l = activeRaster(d, 'rotate');
   if (!l) return;
+  if (isSmart(l)) { applyTransform(l.id, aroundCentre(l, new DOMMatrix().rotate(deg))); return; }
   const swap = deg !== 180;
   const next = transformLayerCanvas(l, (g, w, h) => {
     if (deg === 90) { g.translate(h, 0); g.rotate(Math.PI / 2); }
@@ -625,13 +740,19 @@ export function applyTransform(id: string, m: DOMMatrix) {
     g.drawImage(src, x, y);
     return { canvas: c, x: x0, y: y0 };
   };
-  const body = bake(l.canvas, l.x, l.y);
   const mask = l.mask ? { ...l.mask, ...bake(l.mask.canvas, l.mask.x, l.mask.y) } : null;
+  // smart objects re-render from the original, so repeated transforms never soften them
+  if (isSmart(l)) { S().commit(replaceLayer(d, id, { ...transformSmart(l, m), mask } as Partial<Layer>), 'Free transform'); return; }
+  const body = bake(l.canvas, l.x, l.y);
   S().commit(replaceLayer(d, id, { ...rasterize(l), ...body, mask } as Partial<Layer>), 'Free transform');
 }
 
 function shiftLayers(d: Doc, dx: number, dy: number): Layer[] {
-  return d.layers.map((l) => ({ ...l, ...(isRaster(l) ? { x: l.x + dx, y: l.y + dy } : {}), mask: l.mask ? { ...l.mask, x: l.mask.x + dx, y: l.mask.y + dy } : null }) as Layer);
+  return d.layers.map((l) => ({
+    ...l, ...(isRaster(l) ? { x: l.x + dx, y: l.y + dy } : {}),
+    ...(isSmart(l) ? { smart: { ...l.smart, m: [l.smart.m[0], l.smart.m[1], l.smart.m[2], l.smart.m[3], l.smart.m[4] + dx, l.smart.m[5] + dy] } } : {}),
+    mask: l.mask ? { ...l.mask, x: l.mask.x + dx, y: l.mask.y + dy } : null,
+  }) as Layer);
 }
 
 export function cropTo(r: { x: number; y: number; w: number; h: number }) {
@@ -677,7 +798,7 @@ export function imageSize(w: number, h: number) {
     return out;
   };
   const layers = d.layers.map((l) => ({
-    ...(isRaster(l) ? { ...rasterize(l), canvas: scale(l.canvas), x: Math.round(l.x * kx), y: Math.round(l.y * ky) } : l),
+    ...(isSmart(l) ? transformSmart(l, new DOMMatrix().scale(kx, ky)) : isRaster(l) ? { ...rasterize(l), canvas: scale(l.canvas), x: Math.round(l.x * kx), y: Math.round(l.y * ky) } : l),
     mask: l.mask ? { ...l.mask, canvas: scale(l.mask.canvas), x: Math.round(l.mask.x * kx), y: Math.round(l.mask.y * ky) } : null,
   }) as Layer);
   S().commit({ ...d, width: w, height: h, layers, selection: null }, 'Image size');
@@ -697,8 +818,10 @@ export function rotateCanvas(deg: 90 | -90 | 180, flip?: 'h' | 'v') {
     g.drawImage(c, x, y);
     return out;
   };
+  const canvasM = flip === 'h' ? new DOMMatrix([-1, 0, 0, 1, W, 0]) : flip === 'v' ? new DOMMatrix([1, 0, 0, -1, 0, H])
+    : deg === 90 ? new DOMMatrix([0, 1, -1, 0, W, 0]) : deg === -90 ? new DOMMatrix([0, -1, 1, 0, 0, H]) : new DOMMatrix([-1, 0, 0, -1, W, H]);
   const layers = d.layers.map((l) => ({
-    ...(isRaster(l) ? { ...rasterize(l), canvas: map(l.canvas, l.x, l.y), x: 0, y: 0 } : l),
+    ...(isSmart(l) ? transformSmart(l, canvasM) : isRaster(l) ? { ...rasterize(l), canvas: map(l.canvas, l.x, l.y), x: 0, y: 0 } : l),
     mask: l.mask ? { ...l.mask, canvas: map(l.mask.canvas, l.mask.x, l.mask.y), x: 0, y: 0 } : null,
   }) as Layer);
   S().commit({ ...d, width: W, height: H, layers, selection: null }, flip ? `Flip canvas ${flip === 'h' ? 'horizontal' : 'vertical'}` : `Rotate canvas ${deg}°`);
@@ -708,7 +831,7 @@ export function rotateCanvas(deg: 90 | -90 | 180, flip?: 'h' | 'v') {
 // pixel edits: adjustments, filters, auto tone
 
 /** Pixels of an editable layer plus a commit helper that respects the selection. */
-function pixelEdit(verb: string) {
+export function pixelEdit(verb: string) {
   const d = need(), l = editable(d, verb);
   if (!l) return null;
   const px = pixelsOf(l.canvas);
@@ -734,6 +857,16 @@ export function adjustPixels(a: Adjustment, previewOnly = false) {
 }
 
 export function filterPixels(id: FilterId, label: string, values: Record<string, number>, previewOnly = false) {
+  const d0 = need(), sl = activeLayer(d0);
+  if (isSmart(sl)) {
+    // smart filter: stored on the object, editable and removable later
+    const filters = [...sl.smart.filters, { id: uid(), filter: id, label, values, visible: true }];
+    if (previewOnly) { const r = renderSmart({ ...sl.smart, filters }); S().setOv({ content: { layerId: sl.id, canvas: r.canvas, x: r.x, y: r.y } }); return; }
+    S().setOv({});
+    S().commit(replaceLayer(d0, sl.id, withSmart(sl, { ...sl.smart, filters })), `Smart filter: ${label}`);
+    useCompose.setState({ lastFilter: { id, values } });
+    return;
+  }
   const e = pixelEdit('filter');
   if (!e) return;
   const out = runFilter(id, e.px.data, e.px.width, e.px.height, values, 7);
@@ -772,7 +905,10 @@ export async function removeBackground() {
   await busy('Finding the subject…', async () => {
     const m = await findSubject(subjectImg(d), useModel);
     if (!selBounds(toSel(m, d))) { toast('No clear subject was found.'); return; }
-    S().commit(replaceLayer(d, l.id, { mask: { canvas: maskCanvas(m.data, d.width, d.height, true), x: 0, y: 0, enabled: true } }), 'Remove background');
+    const mask = { canvas: maskCanvas(m.data, d.width, d.height, true), x: 0, y: 0, enabled: true };
+    // clean the old background's colour out of the soft edges (hair stops glowing)
+    const clean = l.kind === 'pixel' && !l.smart ? { canvas: decontaminate(l.canvas, l.x, l.y, mask) } : {};
+    S().commit(replaceLayer(d, l.id, { ...clean, mask } as Partial<Layer>), 'AI remove background');
   });
 }
 
@@ -980,6 +1116,8 @@ export function pathToSelection(p: PenPath, mode: SelectMode = 'new') {
   if (p.pts.length < 3) { toast('A selection needs at least three points.'); return; }
   const sel = selFromPath(d.width, d.height, (g) => tracePath(g, { ...p, closed: true }));
   setSelection(feather(sel, S().opts.feather), 'Make selection', mode);
+  // like Photoshop, the path is used up: only the marching ants stay on the canvas
+  useComposeUI.getState().setPath(null);
 }
 export function fillPath(p: PenPath) {
   const d = need(), l = editable(d, 'fill');
@@ -1005,6 +1143,7 @@ export function pathToShapeLayer(p: PenPath) {
     else { g.strokeStyle = S().fg; g.lineWidth = S().opts.strokeWidth; g.stroke(); }
   });
   S().commit(insertAbove(d, pixelLayer(uniqueName(d, 'Path shape'), paint)), 'Shape from path');
+  useComposeUI.getState().setPath(null);
 }
 
 /** Red-eye: pulls strong reds toward the pupil's darkness inside a circle. */

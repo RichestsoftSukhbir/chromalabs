@@ -6,11 +6,11 @@
 import type { Psd, Layer as PsdLayer, BlendMode as PsdBlend } from 'ag-psd';
 import { decodeFile } from '@/lib/editor-actions';
 import { isRawName } from '@/lib/raw';
-import { BLEND_MODES, canvasFrom, ctx2d, docFromImage, filledCanvas, makeCanvas, MAX_EDGE, MAX_PIXELS, renderShape, renderText, uid, type BlendMode, type Doc, type Layer, type LayerGroup, type LayerMask } from './doc';
+import { BLEND_MODES, canvasFrom, ctx2d, docFromImage, filledCanvas, makeCanvas, MAX_EDGE, MAX_PIXELS, renderShape, renderText, uid, DEFAULT_TEXT, type BlendMode, type Doc, type Layer, type LayerGroup, type LayerMask, type Smart, type TextProps } from './doc';
 import type { Adjustment } from './adjust';
 import { flatten, thumbnail } from './render';
 
-export const OPEN_ACCEPT = 'image/*,.psd,.dng,.cr2,.cr3,.nef,.nrw,.arw,.raf,.orf,.rw2,.rwl,.pef,.srw,.raw,.heic,.heif';
+export const OPEN_ACCEPT = 'image/*,.chromalab,.psd,.dng,.cr2,.cr3,.nef,.nrw,.arw,.raf,.orf,.rw2,.rwl,.pef,.srw,.raw,.heic,.heif';
 
 export function checkSize(w: number, h: number) {
   if (w > MAX_EDGE || h > MAX_EDGE || w * h > MAX_PIXELS) throw new Error(`Documents are limited to ${MAX_EDGE} pixels a side and 50 megapixels.`);
@@ -20,6 +20,7 @@ export function checkSize(w: number, h: number) {
 export async function openAsDoc(file: File): Promise<Doc> {
   const name = file.name.replace(/\.[^.]+$/, '') || 'Untitled';
   if (/\.psd$/i.test(file.name)) return readPsdFile(file);
+  if (/\.chromalab$/i.test(file.name)) return readProjectFile(file);
   let bitmap: ImageBitmap;
   if (/\.(heic|heif)$/i.test(file.name) || /heic|heif/.test(file.type)) {
     const { heicTo } = await import('heic-to');
@@ -105,6 +106,53 @@ function adjustmentFromPsd(p: NonNullable<PsdLayer['adjustment']>): Adjustment |
   }
 }
 
+// ---------------------------------------------------------------------------
+// text layers in PSD
+
+const hexRgb = (hex: string) => { const n = parseInt(hex.replace('#', ''), 16); return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 }; };
+const rgbHex = (c: { r?: number; g?: number; b?: number } | undefined) => c && 'r' in c
+  ? `#${[c.r ?? 0, c.g ?? 0, c.b ?? 0].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}` : '#000000';
+
+function textToPsd(t: TextProps, x: number, y: number): NonNullable<PsdLayer['text']> {
+  return {
+    text: t.content.replace(/\n/g, '\r'),
+    // Photoshop places point text by its first baseline
+    transform: [1, 0, 0, 1, Math.round(x), Math.round(y + t.size)],
+    style: {
+      font: { name: t.font.replace(/\s+/g, '') }, fontSize: t.size, fillColor: hexRgb(t.color),
+      fauxBold: t.weight >= 600, fauxItalic: t.italic, tracking: t.tracking, autoLeading: false, leading: Math.round(t.size * t.leading),
+    },
+    paragraphStyle: { justification: t.align },
+  };
+}
+
+function textFromPsd(t: NonNullable<PsdLayer['text']>): TextProps {
+  const st = t.style ?? {};
+  const scale = t.transform ? Math.hypot(t.transform[0], t.transform[1]) || 1 : 1;
+  const size = Math.max(4, Math.round((st.fontSize ?? 24) * scale));
+  const known = ['Inter Tight', 'Georgia', 'Times New Roman', 'Arial', 'Helvetica', 'Courier New', 'Impact', 'Trebuchet MS'];
+  const raw = st.font?.name ?? 'Inter Tight';
+  const font = known.find((f) => f.replace(/\s+/g, '').toLowerCase() === raw.replace(/[-\s].*$|\s+/g, '').toLowerCase()) ?? known.find((f) => raw.toLowerCase().startsWith(f.toLowerCase().replace(/\s+/g, ''))) ?? 'Inter Tight';
+  const align = t.paragraphStyle?.justification;
+  return {
+    ...DEFAULT_TEXT, content: t.text.replace(/\r/g, '\n'), font, size, color: rgbHex(st.fillColor as { r?: number; g?: number; b?: number }),
+    weight: st.fauxBold || /bold|black|heavy/i.test(raw) ? 700 : 400, italic: !!st.fauxItalic || /italic/i.test(raw),
+    align: align === 'center' || align === 'right' ? align : 'left',
+    leading: st.leading && !st.autoLeading ? Math.max(0.6, st.leading / (st.fontSize ?? size)) : 1.2, tracking: st.tracking ?? 0,
+  };
+}
+
+/** What a PSD export cannot keep editable, shown before saving. */
+export function psdLosses(doc: Doc): string[] {
+  const out: string[] = [];
+  const count = (n: number, one: string, many: string) => n && out.push(`${n} ${n === 1 ? one : many}`);
+  count(doc.layers.filter((l) => l.kind === 'pixel' && l.smart).length, 'smart object will be saved as pixels (its original and smart filters are lost)', 'smart objects will be saved as pixels (their originals and smart filters are lost)');
+  count(doc.layers.filter((l) => l.kind === 'shape').length, 'shape layer will be saved as pixels', 'shape layers will be saved as pixels');
+  count(doc.layers.filter((l) => l.kind === 'adjust' && !adjustmentToPsd(l.adjust)).length, 'adjustment layer has no Photoshop equivalent and will be left out', 'adjustment layers have no Photoshop equivalent and will be left out');
+  count(doc.layers.filter((l) => Object.values(l.styles).some(Boolean)).length, 'layer style will be dropped (the layer keeps its pixels)', 'layers will lose their layer styles (they keep their pixels)');
+  return out;
+}
+
 /** Writes a layered PSD. Returns the file and how many layers could not be represented. */
 export async function writePsdFile(doc: Doc): Promise<{ blob: Blob; skipped: number }> {
   const { writePsd } = await import('ag-psd');
@@ -132,6 +180,7 @@ export async function writePsdFile(doc: Doc): Promise<{ blob: Blob; skipped: num
       append(l, { ...common, adjustment });
       continue;
     }
+    if (l.kind === 'text') { append(l, { ...common, canvas: l.canvas, left: Math.round(l.x), top: Math.round(l.y), text: textToPsd(l.text, l.x, l.y) }); continue; }
     append(l, { ...common, canvas: l.canvas, left: Math.round(l.x), top: Math.round(l.y) });
   }
   for (const group of groups.values()) if (!written.has(group.id)) children.push({ name: group.name, hidden: !group.visible, children: [] });
@@ -139,7 +188,8 @@ export async function writePsdFile(doc: Doc): Promise<{ blob: Blob; skipped: num
   const psd: Psd = { width: doc.width, height: doc.height, children, canvas: flatten(doc), imageResources: { resolutionInfo: {
     horizontalResolution: ppi, horizontalResolutionUnit: 'PPI', widthUnit: 'Inches', verticalResolution: ppi, verticalResolutionUnit: 'PPI', heightUnit: 'Inches',
   } } };
-  const buffer = writePsd(psd, { generateThumbnail: true });
+  // Photoshop redraws the type layers from their text data when the file opens
+  const buffer = writePsd(psd, { generateThumbnail: true, invalidateTextLayers: true });
   return { blob: new Blob([buffer], { type: 'image/vnd.adobe.photoshop' }), skipped };
 }
 
@@ -180,6 +230,11 @@ export async function readPsdFile(file: Blob & { name?: string }): Promise<Doc> 
         if (adjust) layers.push({ ...base, kind: 'adjust', adjust });
         continue;
       }
+      if (p.text?.text) {
+        const text = textFromPsd(p.text);
+        layers.push({ ...base, kind: 'text', text, canvas: renderText(text), x: p.left ?? 0, y: p.top ?? 0 });
+        continue;
+      }
       if (!p.canvas) continue;
       layers.push({ ...base, kind: 'pixel', canvas: p.canvas, x: p.left ?? 0, y: p.top ?? 0 });
     }
@@ -202,9 +257,12 @@ export async function exportImage(doc: Doc, format: ExportFormat, quality: numbe
 // ---------------------------------------------------------------------------
 // recent documents (IndexedDB)
 
-type StoredLayer = Omit<Layer, 'canvas' | 'mask'> & { canvasBlob?: number; x?: number; y?: number; maskBlob?: number; mask?: Omit<LayerMask, 'canvas'> | null };
+type StoredSmart = Omit<Smart, 'source'> & { sourceBlob: number };
+type StoredLayer = Omit<Layer, 'canvas' | 'mask'> & { canvasBlob?: number; x?: number; y?: number; maskBlob?: number; mask?: Omit<LayerMask, 'canvas'> | null; smart?: StoredSmart };
 export type RecentMeta = { id: string; name: string; width: number; height: number; updatedAt: number; layers: number; thumb: Blob };
-type RecentRecord = RecentMeta & { stored: StoredLayer[]; blobs: Blob[]; activeId: string | null; groups?: LayerGroup[] };
+/** Everything needed to rebuild a document; pixels are PNG blobs referenced by index. */
+type Serialized = { id: string; name: string; width: number; height: number; ppi?: number; stored: StoredLayer[]; blobs: Blob[]; activeId: string | null; groups?: LayerGroup[] };
+type RecentRecord = RecentMeta & Serialized;
 
 const DB = 'chromalab-compose', STORE = 'docs';
 function db(): Promise<IDBDatabase> {
@@ -235,20 +293,76 @@ async function png(c: HTMLCanvasElement): Promise<Blob> {
 
 export const RECENTS_EVENT = 'chromalab-compose-recents';
 
-export async function saveRecent(doc: Doc): Promise<void> {
+/** Turns a document into plain data plus PNG blobs, keeping every layer editable. */
+async function serialize(doc: Doc): Promise<Serialized> {
   const blobs: Blob[] = [];
+  const add = async (c: HTMLCanvasElement) => { blobs.push(await png(c)); return blobs.length - 1; };
   const stored: StoredLayer[] = [];
   for (const l of doc.layers) {
-    const { mask, ...rest } = l as Layer & { canvas?: HTMLCanvasElement };
-    const s: StoredLayer = { ...(rest as StoredLayer), mask: mask ? { x: mask.x, y: mask.y, enabled: mask.enabled } : null };
-    if ('canvas' in rest && rest.canvas) { blobs.push(await png(rest.canvas)); s.canvasBlob = blobs.length - 1; delete (s as { canvas?: unknown }).canvas; }
-    if (mask) { blobs.push(await png(mask.canvas)); s.maskBlob = blobs.length - 1; }
+    const { mask, ...rest } = l as Layer & { canvas?: HTMLCanvasElement; smart?: Smart };
+    const s: StoredLayer = { ...(rest as StoredLayer), mask: mask ? { x: mask.x, y: mask.y, enabled: mask.enabled, linked: mask.linked } : null };
+    if ('canvas' in rest && rest.canvas) { s.canvasBlob = await add(rest.canvas); delete (s as { canvas?: unknown }).canvas; }
+    if (rest.smart) { const { source, ...smart } = rest.smart; s.smart = { ...smart, sourceBlob: await add(source) }; }
+    if (mask) s.maskBlob = await add(mask.canvas);
     stored.push(s);
   }
+  return { id: doc.id, name: doc.name, width: doc.width, height: doc.height, ppi: doc.ppi, stored, blobs, activeId: doc.activeId, groups: doc.groups };
+}
+
+async function deserialize(rec: Serialized): Promise<Doc> {
+  const layers: Layer[] = [];
+  for (const s of rec.stored) {
+    const { canvasBlob, maskBlob, mask, smart, ...rest } = s;
+    const layer = { ...rest, mask: null } as unknown as Layer;
+    if (canvasBlob !== undefined) {
+      (layer as { canvas: HTMLCanvasElement }).canvas = await blobCanvas(rec.blobs[canvasBlob]);
+      // text and shapes re-render so fonts stay crisp
+      if (layer.kind === 'text') layer.canvas = renderText(layer.text);
+      if (layer.kind === 'shape') layer.canvas = renderShape(layer.shape);
+    }
+    if (smart && layer.kind === 'pixel') { const { sourceBlob, ...rest2 } = smart; layer.smart = { ...rest2, source: await blobCanvas(rec.blobs[sourceBlob]) }; }
+    if (mask && maskBlob !== undefined) layer.mask = { ...mask, canvas: await blobCanvas(rec.blobs[maskBlob]) };
+    layers.push(layer);
+  }
+  return { id: rec.id, name: rec.name, width: rec.width, height: rec.height, ppi: rec.ppi, layers, groups: rec.groups, activeId: rec.activeId, selection: null };
+}
+
+export async function saveRecent(doc: Doc): Promise<void> {
+  const data = await serialize(doc);
   const thumb = await png(thumbnail(doc, 360));
-  const rec: RecentRecord = { id: doc.id, name: doc.name, width: doc.width, height: doc.height, updatedAt: Date.now(), layers: doc.layers.length, thumb, stored, blobs, activeId: doc.activeId, groups: doc.groups };
+  const rec: RecentRecord = { ...data, updatedAt: Date.now(), layers: doc.layers.length, thumb };
   await tx('readwrite', (s) => s.put(rec));
   window.dispatchEvent(new Event(RECENTS_EVENT));
+}
+
+// ---------------------------------------------------------------------------
+// native project file (.chromalab): a ZIP of project.json and PNG layers, fully editable
+
+export const PROJECT_EXT = '.chromalab';
+
+export async function writeProjectFile(doc: Doc): Promise<Blob> {
+  const { zipSync, strToU8 } = await import('fflate');
+  const data = await serialize(doc);
+  const files: Record<string, Uint8Array> = {};
+  const { blobs, ...meta } = data;
+  for (let i = 0; i < blobs.length; i++) files[`layers/${i}.png`] = new Uint8Array(await blobs[i].arrayBuffer());
+  files['project.json'] = strToU8(JSON.stringify({ format: 'chromalab-compose', version: 1, blobs: blobs.length, ...meta }));
+  return new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' });
+}
+
+export async function readProjectFile(file: Blob): Promise<Doc> {
+  const { unzipSync, strFromU8 } = await import('fflate');
+  const files = unzipSync(new Uint8Array(await file.arrayBuffer()));
+  if (!files['project.json']) throw new Error('This is not a ChromaLab project file.');
+  const meta = JSON.parse(strFromU8(files['project.json'])) as Omit<Serialized, 'blobs'> & { format: string; blobs: number };
+  if (meta.format !== 'chromalab-compose') throw new Error('This is not a ChromaLab project file.');
+  const blobs = Array.from({ length: meta.blobs }, (_, i) => {
+    const bytes = files[`layers/${i}.png`];
+    if (!bytes) throw new Error('The project file is incomplete.');
+    return new Blob([new Uint8Array(bytes)], { type: 'image/png' });
+  });
+  // a fresh id, so opening a copy never overwrites the original in recents
+  return deserialize({ ...meta, blobs, id: uid() });
 }
 
 export async function listRecents(): Promise<RecentMeta[]> {
@@ -272,22 +386,7 @@ async function blobCanvas(b: Blob) {
 
 export async function loadRecent(id: string): Promise<Doc | null> {
   const rec = await tx<RecentRecord | undefined>('readonly', (s) => s.get(id) as IDBRequest<RecentRecord | undefined>);
-  if (!rec) return null;
-  const layers: Layer[] = [];
-  for (const s of rec.stored) {
-    const { canvasBlob, maskBlob, mask, ...rest } = s;
-    const layer = { ...rest, mask: null } as unknown as Layer;
-    if (canvasBlob !== undefined) {
-      const canvas = await blobCanvas(rec.blobs[canvasBlob]);
-      (layer as { canvas: HTMLCanvasElement }).canvas = canvas;
-      // text and shapes re-render so fonts stay crisp
-      if (layer.kind === 'text') layer.canvas = renderText(layer.text);
-      if (layer.kind === 'shape') layer.canvas = renderShape(layer.shape);
-    }
-    if (mask && maskBlob !== undefined) layer.mask = { ...mask, canvas: await blobCanvas(rec.blobs[maskBlob]) };
-    layers.push(layer);
-  }
-  return { id: rec.id, name: rec.name, width: rec.width, height: rec.height, layers, groups: rec.groups, activeId: rec.activeId, selection: null };
+  return rec ? deserialize(rec) : null;
 }
 
 // ---------------------------------------------------------------------------

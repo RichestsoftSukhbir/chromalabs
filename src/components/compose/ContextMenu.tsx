@@ -97,10 +97,16 @@ export function layerItems(id: string): MenuItem[] {
       { label: 'Outer glow…', action: () => dlg({ id: 'layerStyle', tab: 'glow' }) },
       { label: 'Clear layer style', action: () => A.updateLayer(id, { styles: {} }, 'Clear layer style') },
     ] },
-    { label: 'Rasterize layer', disabled: l.kind === 'pixel' || l.kind === 'adjust', action: A.rasterizeLayer },
+    { label: 'Convert to smart object', disabled: !raster || (l.kind === 'pixel' && !!l.smart), action: () => A.convertToSmartObject(id) },
+    ...(l.kind === 'pixel' && l.smart ? [
+      { label: 'Replace contents…', action: () => document.getElementById('cx-replace-smart')?.click() },
+      { label: 'Reset transform', action: A.resetSmartTransform },
+    ] as MenuItem[] : []),
+    { label: l.kind === 'pixel' && l.smart ? 'Rasterize smart object' : 'Rasterize layer', disabled: (l.kind === 'pixel' && !l.smart) || l.kind === 'adjust', action: A.rasterizeLayer },
     { sep: true },
     ...(l.mask ? [
       { label: l.mask.enabled ? 'Disable layer mask' : 'Enable layer mask', action: () => A.updateLayer(id, { mask: { ...l.mask!, enabled: !l.mask!.enabled } }, 'Toggle mask') },
+      { label: l.mask.linked === false ? 'Link layer and mask' : 'Unlink layer and mask', action: () => A.toggleMaskLink(id) },
       { label: 'Invert layer mask', action: A.invertMask },
       { label: 'Apply layer mask', disabled: !raster, action: () => A.deleteMask(true) },
       { label: 'Delete layer mask', action: () => A.deleteMask(false) },
@@ -193,7 +199,7 @@ export function ContextMenu() {
       action: () => { A.addAdjustment(item.kind); useComposePrefs.getState().revealPanel('properties'); },
     }));
     if (menu.kind === 'dock') return dockItems(menu.id!);
-    if (menu.kind === 'group') return groupItems(menu.id!);
+    if (menu.kind === 'layerGroup') return groupItems(menu.id!);
     const isSelection = selectionTools.some((id) => id === menu.id);
     const group = isSelection ? ALL_TOOLS.filter(({ id }) => selectionTools.includes(id)) :
       GROUPS.find((tools) => tools.some(({ id }) => id === menu.id)) ?? [];

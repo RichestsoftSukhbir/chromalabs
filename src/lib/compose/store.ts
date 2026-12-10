@@ -13,7 +13,7 @@ import {
 export type { PanelGroup } from './workspace-layout';
 
 export type ToolId =
-  | 'move' | 'marquee' | 'ellipse-marquee' | 'lasso' | 'polygon-lasso' | 'object-select' | 'quick-select' | 'wand'
+  | 'move' | 'marquee' | 'ellipse-marquee' | 'lasso' | 'polygon-lasso' | 'ai-select' | 'object-select' | 'quick-select' | 'wand'
   | 'crop' | 'eyedropper' | 'spot-heal' | 'heal' | 'remove' | 'clone'
   | 'brush' | 'pencil' | 'eraser' | 'magic-eraser' | 'gradient' | 'bucket' | 'red-eye' | 'pen'
   | 'blur' | 'sharpen' | 'smudge' | 'dodge' | 'burn' | 'sponge'
@@ -25,7 +25,7 @@ const LIMIT = 40;
 export type ToolOptions = {
   size: number; hardness: number; opacity: number; flow: number;
   tip: BrushTip; spacing: number;
-  selectMode: SelectMode; feather: number; tolerance: number; contiguous: boolean; sampleAll: boolean;
+  selectMode: SelectMode; feather: number; tolerance: number; contiguous: boolean; sampleAll: boolean; removeEach?: boolean; objectMode?: 'lasso' | 'rect';
   autoSelect: boolean; range: ToneRange; saturate: boolean;
   gradientType: 'linear' | 'radial'; gradientToTransparent: boolean;
   shapeFill: boolean; shapeStroke: boolean; strokeWidth: number; radius: number;

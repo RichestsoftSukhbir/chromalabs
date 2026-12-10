@@ -30,7 +30,7 @@ export const MASK_ADJUST_KEYS = ['exposure', 'contrast', 'highlights', 'shadows'
 
 /** Brush stroke in source-image coordinates (0..1). size and feather are fractions of the long edge. */
 export type Stroke = { pts: number[]; size: number; feather: number; flow: number; erase: boolean };
-export type MaskKind = 'brush' | 'linear' | 'radial' | 'luminance' | 'color' | 'all' | 'subject' | 'sky' | 'background';
+export type MaskKind = 'brush' | 'linear' | 'radial' | 'luminance' | 'color' | 'all' | 'subject' | 'sky' | 'background' | 'near' | 'far';
 /** Coverage computed from the photo (subject, sky), one byte per cell, base64. */
 export type MaskRaster = { id: string; w: number; h: number; data: string };
 export type MaskRange = { kind: 'none' | 'luminance' | 'color'; lo: number; hi: number; smooth: number; hue: number; hueRange: number; satMin: number };
@@ -165,7 +165,7 @@ export const defaultMaskAdjust = (): MaskAdjust => Object.fromEntries(MASK_ADJUS
 export const defaultRange = (): MaskRange => ({ kind: 'none', lo: 0, hi: 100, smooth: 20, hue: 0, hueRange: 30, satMin: 10 });
 
 export function newMask(kind: MaskKind, id: string, n: number): Mask {
-  const names: Record<MaskKind, string> = { brush: 'Brush', linear: 'Linear gradient', radial: 'Radial gradient', luminance: 'Luminance range', color: 'Color range', all: 'Whole image', subject: 'Subject', sky: 'Sky', background: 'Background' };
+  const names: Record<MaskKind, string> = { brush: 'Brush', linear: 'Linear gradient', radial: 'Radial gradient', luminance: 'Luminance range', color: 'Color range', all: 'Whole image', subject: 'AI subject', sky: 'Sky', background: 'AI background', near: 'AI foreground', far: 'AI distance' };
   return {
     id, name: `${names[kind]} ${n}`, kind, visible: true, invert: false, opacity: 100,
     linear: { x0: 0.5, y0: 0.15, x1: 0.5, y1: 0.55 },
@@ -211,7 +211,7 @@ const str = (v: unknown, max = 60) => (typeof v === 'string' ? v.slice(0, max) :
 function normalizeMask(raw: unknown, i: number): Mask | null {
   const m = obj(raw);
   if (!m) return null;
-  const kinds: MaskKind[] = ['brush', 'linear', 'radial', 'luminance', 'color', 'all', 'subject', 'sky', 'background'];
+  const kinds: MaskKind[] = ['brush', 'linear', 'radial', 'luminance', 'color', 'all', 'subject', 'sky', 'background', 'near', 'far'];
   const kind = kinds.includes(m.kind as MaskKind) ? (m.kind as MaskKind) : 'all';
   const base = newMask(kind, str(m.id, 40) || `mask-${i}`, i + 1);
   base.name = str(m.name) || base.name;

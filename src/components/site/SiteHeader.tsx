@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { ArrowRight, ChevronDown } from 'lucide-react';
+import { ArrowRight, ChevronDown, Sparkles } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { Icon } from '@/components/ui/Icon';
 import { toolGroups, tools } from '@/content/tools';
@@ -27,6 +27,7 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const toolsTrigger = useRef<HTMLButtonElement>(null);
+  const hover = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-sm">
       <div className="site-frame flex h-16 items-center gap-7">
@@ -36,19 +37,38 @@ export function SiteHeader() {
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           <div onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setToolsOpen(false); }}
+            onPointerEnter={() => { clearTimeout(hover.current); hover.current = setTimeout(() => setToolsOpen(true), 120); }}
+            onPointerLeave={() => { clearTimeout(hover.current); hover.current = setTimeout(() => setToolsOpen(false), 220); }}
             onKeyDown={(event) => { if (toolsOpen && event.key === 'Escape') { setToolsOpen(false); toolsTrigger.current?.focus(); } }}>
             <button type="button" ref={toolsTrigger} className="site-nav-link site-tools-trigger text-[13px]" aria-expanded={toolsOpen}
               aria-controls="site-tools-mega" data-active={path.startsWith('/tools') || undefined} onClick={() => setToolsOpen(!toolsOpen)}>Tools <ChevronDown aria-hidden="true" size={13} /></button>
-            <div id="site-tools-mega" className="site-tools-mega" hidden={!toolsOpen}>
-              <div className="site-tools-mega-grid">
-                {toolGroups.map(({ id, label }) => <section key={id} aria-labelledby={`nav-tools-${id}`}>
-                  <h2 id={`nav-tools-${id}`}>{label}</h2>
-                  <ul>{menuTools.filter(({ group }) => group === id).map(({ name, slug }) => <li key={slug}>
+            <div id="site-tools-mega" className="site-tools-mega" data-open={toolsOpen || undefined} inert={!toolsOpen}>
+              <div className="stm-feature">
+                <div className="stm-feature-art" aria-hidden="true"><Image src="/home/portrait-cutout.webp" alt="" fill sizes="280px" /></div>
+                <p className="stm-kicker"><Sparkles size={13} aria-hidden="true" />AI photo tools</p>
+                {menuTools.filter(({ group }) => group === 'ai').map(({ name, slug, intro }) => (
+                  <Link key={slug} href={`/tools/${slug}`} className="stm-ai" aria-current={path === `/tools/${slug}` ? 'page' : undefined} onClick={() => setToolsOpen(false)}>
+                    <strong>{name}<ArrowRight size={14} aria-hidden="true" /></strong><span>{intro.split(/(?<=\.)\s/)[0]}</span>
+                  </Link>
+                ))}
+              </div>
+              <div className="stm-main">
+                <div className="stm-cols">
+                  {toolGroups.filter(({ id }) => id !== 'ai' && id !== 'pdf').map(({ id, label }) => <section key={id} aria-labelledby={`nav-tools-${id}`}>
+                    <h2 id={`nav-tools-${id}`}>{label}</h2>
+                    <ul>{menuTools.filter(({ group }) => group === id).map(({ name, slug }) => <li key={slug}>
+                      <Link href={`/tools/${slug}`} aria-current={path === `/tools/${slug}` ? 'page' : undefined} onClick={() => setToolsOpen(false)}>{name}</Link>
+                    </li>)}</ul>
+                  </section>)}
+                </div>
+                <section className="stm-pdf" aria-labelledby="nav-tools-pdf">
+                  <h2 id="nav-tools-pdf">PDF tools</h2>
+                  <ul>{menuTools.filter(({ group }) => group === 'pdf').map(({ name, slug }) => <li key={slug}>
                     <Link href={`/tools/${slug}`} aria-current={path === `/tools/${slug}` ? 'page' : undefined} onClick={() => setToolsOpen(false)}>{name}</Link>
                   </li>)}</ul>
-                </section>)}
+                </section>
+                <Link className="site-tools-all" href="/tools" onClick={() => setToolsOpen(false)}>View all {tools.length} tools <ArrowRight aria-hidden="true" size={15} /></Link>
               </div>
-              <Link className="site-tools-all" href="/tools" onClick={() => setToolsOpen(false)}>View all tools <ArrowRight aria-hidden="true" size={15} /></Link>
             </div>
           </div>
           {NAV.map((n) => {
@@ -84,16 +104,5 @@ export function SiteHeader() {
         </nav>
       )}
     </header>
-  );
-}
-
-export function SiteFooter() {
-  return (
-    <footer className="mt-24 border-t border-line">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-5 py-10 text-[13px] text-fg-3 md:flex-row md:items-center md:justify-between md:px-8">
-        <div className="flex flex-wrap gap-x-4 gap-y-2"><span>ChromaLab</span><Link href="/support" className="hover:underline">Support</Link><Link href="/account" className="hover:underline">Account and billing</Link><Link href="/privacy" className="hover:underline">Privacy</Link><Link href="/terms" className="hover:underline">Terms</Link></div>
-        <p>Photos and projects stay on this device unless you export them · <Link href="/credits" className="text-fg-2 underline-offset-4 hover:underline">Photo credits</Link></p>
-      </div>
-    </footer>
   );
 }

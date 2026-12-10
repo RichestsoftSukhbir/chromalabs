@@ -10,7 +10,8 @@ import { applyTransform, fillPath, pathToSelection, pathToShapeLayer, smartSelec
 import { brushForTool, brushSettingsTools, useCompose, type ToolId, type ToolOptions } from '@/lib/compose/store';
 import { useComposeUI } from '@/lib/compose/ui';
 import { cropTo } from '@/lib/compose/actions';
-import { activeLayer, contentBounds, isRaster } from '@/lib/compose/doc';
+import { aiRemove, removePainted } from '@/lib/compose/ai-actions';
+import { activeLayer, contentBounds, isRaster, renderText, replaceLayer, type Layer } from '@/lib/compose/doc';
 import { toast } from '@/components/ui/Toast';
 import type { DockEdge } from '@/lib/compose/workspace-layout';
 
@@ -19,10 +20,10 @@ export const GROUPS: ToolDef[][] = [
   [{ id: 'move', label: 'Move', icon: 'move', key: 'V' }],
   [{ id: 'marquee', label: 'Rectangular marquee', icon: 'marquee', key: 'M' }, { id: 'ellipse-marquee', label: 'Elliptical marquee', icon: 'radial', key: 'M' }],
   [{ id: 'lasso', label: 'Lasso', icon: 'lasso', key: 'L' }, { id: 'polygon-lasso', label: 'Polygonal lasso', icon: 'polygon', key: 'L' }],
-  [{ id: 'object-select', label: 'Object selection', icon: 'subject', key: 'W' }, { id: 'quick-select', label: 'Quick selection', icon: 'quickSelect', key: 'W' }, { id: 'wand', label: 'Magic wand', icon: 'wand', key: 'W' }],
+  [{ id: 'ai-select', label: 'AI object select', icon: 'sparkleFree', key: 'W' }, { id: 'object-select', label: 'Object selection', icon: 'subject', key: 'W' }, { id: 'quick-select', label: 'Quick selection', icon: 'quickSelect', key: 'W' }, { id: 'wand', label: 'Magic wand', icon: 'wand', key: 'W' }],
   [{ id: 'crop', label: 'Crop', icon: 'crop', key: 'C' }],
   [{ id: 'eyedropper', label: 'Eyedropper', icon: 'pipette', key: 'I' }],
-  [{ id: 'spot-heal', label: 'Spot healing brush', icon: 'spotHeal', key: 'J' }, { id: 'heal', label: 'Healing brush', icon: 'heal', key: 'J' }, { id: 'remove', label: 'Remove', icon: 'dust', key: 'J', pro: true }, { id: 'red-eye', label: 'Red eye', icon: 'redeye', key: 'J' }],
+  [{ id: 'spot-heal', label: 'Spot healing brush', icon: 'spotHeal', key: 'J' }, { id: 'heal', label: 'Healing brush', icon: 'heal', key: 'J' }, { id: 'remove', label: 'AI remove', icon: 'dust', key: 'J', pro: true }, { id: 'red-eye', label: 'Red eye', icon: 'redeye', key: 'J' }],
   [{ id: 'brush', label: 'Brush', icon: 'brush', key: 'B' }, { id: 'pencil', label: 'Pencil', icon: 'pencil', key: 'B' }],
   [{ id: 'clone', label: 'Clone stamp', icon: 'clone', key: 'S' }],
   [{ id: 'eraser', label: 'Eraser', icon: 'eraser', key: 'E' }, { id: 'magic-eraser', label: 'Magic eraser', icon: 'wand', key: 'E' }],
@@ -36,7 +37,7 @@ export const GROUPS: ToolDef[][] = [
   [{ id: 'zoom', label: 'Zoom', icon: 'zoomTool', key: 'Z' }],
 ];
 export const ALL_TOOLS = GROUPS.flat();
-export const selectionTools: ToolId[] = ['marquee', 'ellipse-marquee', 'lasso', 'polygon-lasso', 'object-select', 'quick-select', 'wand'];
+export const selectionTools: ToolId[] = ['marquee', 'ellipse-marquee', 'lasso', 'polygon-lasso', 'ai-select', 'object-select', 'quick-select', 'wand'];
 export const toolLabel = (id: ToolId) => ALL_TOOLS.find((t) => t.id === id)?.label ?? id;
 
 const lastInGroup = new Map<number, ToolId>();
@@ -161,12 +162,59 @@ function ModeButtons() {
 function SmartButtons() {
   const run = async (k: 'subject' | 'sky') => { await smartSelect(k, useCompose.getState().opts.selectMode); };
   return <>
-    <button type="button" className="btn btn-secondary btn-sm" onClick={() => void run('subject')}><Icon name="subject" size={14} />Select subject</button>
+    <button type="button" className="btn btn-secondary btn-sm" onClick={() => void run('subject')}><Icon name="subject" size={14} />AI Select subject</button>
     <button type="button" className="btn btn-secondary btn-sm hide-sm" onClick={() => void run('sky')}><Icon name="sky" size={14} />Select sky</button>
   </>;
 }
 
 const BRUSH = () => <><Num label="Size" k="size" min={1} max={5000} suffix="px" /><Num label="Hardness" k="hardness" min={0} max={100} suffix="%" /><Num label="Opacity" k="opacity" min={1} max={100} suffix="%" /><Num label="Flow" k="flow" min={1} max={100} suffix="%" /></>;
+
+const FONT_OPTIONS = ['Inter Tight', 'Georgia', 'Times New Roman', 'Arial', 'Helvetica', 'Courier New', 'Impact', 'Trebuchet MS'];
+const WEIGHTS = [{ value: '300', label: 'Light' }, { value: '400', label: 'Regular' }, { value: '500', label: 'Medium' }, { value: '600', label: 'Semibold' }, { value: '700', label: 'Bold' }, { value: '900', label: 'Black' }];
+
+/**
+ * Type options act on the selected text layer live, as in Photoshop; with no text layer
+ * selected they set up the next text you type.
+ */
+function TypeOptions() {
+  const doc = useCompose((s) => s.doc);
+  const l = doc ? activeLayer(doc) : null;
+  const start = useRef<typeof doc>(null);
+  if (!l || l.kind !== 'text') return <>
+    <Choice label="Font" k="font" options={FONT_OPTIONS.map((f) => [f, f] as [string, string])} />
+    <Num label="Size" k="fontSize" min={6} max={800} suffix="px" />
+    <span className="muted hide-sm">Click to type on the canvas, or click text to edit it. Esc or Ctrl Enter finishes</span>
+  </>;
+  const t = l.text;
+  // live change; one history step when the gesture ends
+  const live = (patch: Partial<typeof t>) => {
+    const d = useCompose.getState().doc;
+    if (!d) return;
+    const cur = d.layers.find((x) => x.id === l.id);
+    if (cur?.kind !== 'text') return;
+    if (!start.current) start.current = d;
+    const text = { ...cur.text, ...patch };
+    useCompose.getState().patch(replaceLayer(d, l.id, { text, canvas: renderText(text) } as Partial<Layer>));
+  };
+  const end = () => {
+    const s0 = start.current, now = useCompose.getState().doc;
+    start.current = null;
+    if (s0 && now && s0 !== now) { useCompose.setState({ doc: s0 }); useCompose.getState().commit(now, 'Edit type'); }
+  };
+  const apply = (patch: Partial<typeof t>) => { live(patch); end(); };
+  return <>
+    <div className="cx-choice"><span>Font</span><Select label="Font" value={t.font} options={FONT_OPTIONS} onChange={(f) => { apply({ font: f }); useCompose.getState().setOpts({ font: f }); }} /></div>
+    <Select label="Weight" value={String(t.weight)} options={WEIGHTS} onChange={(w) => apply({ weight: Number(w) })} />
+    <NumberBox label="Size" min={6} max={800} suffix="px" width={68} value={t.size} onChange={(v) => live({ size: v })} onCommit={end} />
+    <button type="button" className="icon-btn" aria-pressed={t.italic} aria-label="Italic" title="Italic" onClick={() => apply({ italic: !t.italic })}><Icon name="italic" size={14} /></button>
+    <div className="cx-seg" role="radiogroup" aria-label="Alignment">
+      {(['left', 'center', 'right'] as const).map((a) => <button key={a} type="button" role="radio" aria-checked={t.align === a} aria-label={`Align ${a}`} title={`Align ${a}`}
+        onClick={() => apply({ align: a })}><Icon name={a === 'left' ? 'alignLeft' : a === 'center' ? 'alignCenter' : 'alignRight'} size={14} /></button>)}
+    </div>
+    <ColorSwatch label="Text color" value={t.color} onChange={(c) => live({ color: c })} onCommit={end} />
+    <span className="muted hide-sm">Editing {l.name}. Changes apply live</span>
+  </>;
+}
 
 export function OptionsBar() {
   const tool = useCompose((s) => s.tool);
@@ -197,7 +245,8 @@ export function OptionsBar() {
       </button>}
       {tool === 'move' && <><Check label="Auto-select" k="autoSelect" /><button type="button" className="btn btn-secondary btn-sm" onClick={() => startTransform()}><Icon name="transform" size={14} />Transform<kbd className="hide-sm">Ctrl T</kbd></button></>}
       {(tool === 'marquee' || tool === 'ellipse-marquee' || tool === 'lasso' || tool === 'polygon-lasso') && <><ModeButtons /><Num label="Feather" k="feather" min={0} max={250} suffix="px" /><SmartButtons /></>}
-      {tool === 'object-select' && <><ModeButtons /><Check label="Sample all layers" k="sampleAll" /><span className="muted hide-sm">Drag a box around the object</span><SmartButtons /></>}
+      {tool === 'ai-select' && <><ModeButtons /><span className="cx-ai-badge">AI</span><span className="muted hide-sm">Hover to find an object, click to select it. Shift adds, Alt subtracts</span><SmartButtons /></>}
+      {tool === 'object-select' && <ObjectOptions />}
       {tool === 'magic-eraser' && <><Num label="Tolerance" k="tolerance" min={0} max={255} /><Check label="Contiguous" k="contiguous" /></>}
       {tool === 'red-eye' && <><Num label="Pupil size" k="size" min={4} max={400} suffix="px" /><span className="muted hide-sm">Click each red pupil</span></>}
       {tool === 'pen' && <PenOptions />}
@@ -214,13 +263,14 @@ export function OptionsBar() {
       {tool === 'eyedropper' && <Choice label="Sample" k="sampleSize" options={[['1', 'Point'], ['3', '3 by 3 average'], ['5', '5 by 5 average']]} />}
       {(tool === 'brush' || tool === 'pencil' || tool === 'eraser') && <><BRUSH />{maskEdit && <span className="cx-tag">Painting the mask</span>}</>}
       {(tool === 'clone' || tool === 'heal') && <><Num label="Size" k="size" min={1} max={5000} suffix="px" /><Num label="Hardness" k="hardness" min={0} max={100} suffix="%" /><Num label="Opacity" k="opacity" min={1} max={100} suffix="%" /><Check label="Aligned" k="cloneAligned" /><Check label="Sample all layers" k="sampleAll" /><span className="muted hide-sm">Alt-click to set the source</span></>}
-      {(tool === 'spot-heal' || tool === 'remove') && <><Num label="Size" k="size" min={1} max={tool === 'spot-heal' ? 160 : 5000} suffix="px" /><Check label="Sample all layers" k="sampleAll" /><span className="muted hide-sm">{tool === 'remove' ? 'Paint over what you want gone' : 'Paint over small spots'}</span>{tool === 'remove' && <ProBadge />}</>}
+      {tool === 'spot-heal' && <><Num label="Size" k="size" min={1} max={160} suffix="px" /><Check label="Sample all layers" k="sampleAll" /><span className="muted hide-sm">Paint over small spots</span></>}
+      {tool === 'remove' && <RemoveOptions />}
       {tool === 'gradient' && <><Choice label="Type" k="gradientType" options={[['linear', 'Linear'], ['radial', 'Radial']]} /><Check label="Fade to transparent" k="gradientToTransparent" /><Num label="Opacity" k="opacity" min={1} max={100} suffix="%" /></>}
       {tool === 'bucket' && <><Num label="Tolerance" k="tolerance" min={0} max={255} /><Check label="Contiguous" k="contiguous" /><Check label="Sample all layers" k="sampleAll" /><Num label="Opacity" k="opacity" min={1} max={100} suffix="%" /></>}
       {(tool === 'blur' || tool === 'sharpen' || tool === 'smudge') && <><Num label="Size" k="size" min={1} max={1000} suffix="px" /><Num label="Strength" k="flow" min={1} max={100} suffix="%" /></>}
       {(tool === 'dodge' || tool === 'burn') && <><Num label="Size" k="size" min={1} max={1000} suffix="px" /><Choice label="Range" k="range" options={[['shadows', 'Shadows'], ['midtones', 'Midtones'], ['highlights', 'Highlights']]} /><Num label="Exposure" k="flow" min={1} max={100} suffix="%" /></>}
       {tool === 'sponge' && <><Num label="Size" k="size" min={1} max={1000} suffix="px" /><SpongeMode /><Num label="Flow" k="flow" min={1} max={100} suffix="%" /></>}
-      {tool === 'text' && <><Choice label="Font" k="font" options={[['Inter Tight', 'Inter Tight'], ['Georgia', 'Georgia'], ['Times New Roman', 'Times'], ['Arial', 'Arial'], ['Helvetica', 'Helvetica'], ['Courier New', 'Courier'], ['Impact', 'Impact'], ['Trebuchet MS', 'Trebuchet']]} /><Num label="Size" k="fontSize" min={6} max={800} suffix="px" /><span className="muted hide-sm">Click to add text, then edit it in Properties</span></>}
+      {tool === 'text' && <TypeOptions />}
       {(tool === 'rect' || tool === 'ellipse' || tool === 'line' || tool === 'polygon' || tool === 'star') && <>{tool !== 'line' && <Check label="Fill" k="shapeFill" />}{tool !== 'line' && <Check label="Stroke" k="shapeStroke" />}<Num label={tool === 'line' ? 'Weight' : 'Stroke'} k="strokeWidth" min={1} max={200} suffix="px" />{tool === 'rect' && <Num label="Radius" k="radius" min={0} max={1000} suffix="px" />}</>}
       {(tool === 'hand' || tool === 'zoom') && <><button type="button" className="btn btn-secondary btn-sm" onClick={() => useComposeUI.getState().view('fit')}>Fit screen</button><button type="button" className="btn btn-secondary btn-sm" onClick={() => useComposeUI.getState().view('actual')}>100%</button></>}
     </div>
@@ -273,4 +323,36 @@ export function commitTransform() {
 export function cancelTransform() {
   useComposeUI.getState().setXf(null);
   useCompose.getState().setOv({});
+}
+
+/** AI remove: paint over any number of targets, then remove them together. */
+function RemoveOptions() {
+  const painted = useComposeUI((s) => !!s.removeMask);
+  const each = useCompose((s) => !!s.opts.removeEach);
+  const hasSel = useCompose((s) => !!s.doc?.selection);
+  return <>
+    <Num label="Size" k="size" min={1} max={5000} suffix="px" />
+    <Check label="Sample all layers" k="sampleAll" />
+    <Check label="Remove after each stroke" k="removeEach" />
+    {!each && <>
+      <button type="button" className="btn btn-primary btn-sm" disabled={!painted} onClick={async () => { if (await requirePro('remove')) await removePainted(); }}>Remove</button>
+      <button type="button" className="btn btn-quiet btn-sm" disabled={!painted} onClick={() => useComposeUI.getState().setRemoveMask(null)}>Clear</button>
+    </>}
+    {hasSel && <button type="button" className="btn btn-secondary btn-sm" onClick={async () => { if (await requirePro('remove')) await aiRemove(); }}>Remove selection</button>}
+    <span className="muted hide-sm">{each ? 'Paint over what you want gone' : 'Paint over everything you want gone, then Remove (Enter). Alt paints out.'}</span>
+    <ProBadge />
+  </>;
+}
+
+function ObjectOptions() {
+  const mode = useCompose((s) => s.opts.objectMode ?? 'lasso');
+  return <>
+    <ModeButtons />
+    <span className="muted">Mode</span>
+    <Select label="Object selection mode" value={mode} options={[{ value: 'lasso', label: 'Lasso' }, { value: 'rect', label: 'Rectangle' }] as const}
+      onChange={(v) => useCompose.getState().setOpts({ objectMode: v })} />
+    <Check label="Sample all layers" k="sampleAll" />
+    <span className="muted hide-sm">{mode === 'lasso' ? 'Circle the object loosely and the AI selects it' : 'Drag a box around the object'}</span>
+    <SmartButtons />
+  </>;
 }

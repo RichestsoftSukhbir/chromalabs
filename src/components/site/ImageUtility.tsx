@@ -9,6 +9,8 @@ import { downloadZip } from '@/lib/tool-downloads';
 import { Button } from '@/components/ui/button';
 import { FieldSelect } from '@/components/ui/FieldSelect';
 import { RangeField } from '@/components/ui/RangeField';
+import { CheckField } from '@/components/ui/CheckField';
+import { ColorField, NumberBox } from '@/components/compose/Controls';
 import { AppModal } from '@/components/ui/AppModal';
 import { LocalImagePreview } from './LocalImagePreview';
 import { ToolFilePicker } from './ToolFilePicker';
@@ -135,19 +137,19 @@ export function ImageUtility({ mode, source, output: fixedFormat }: {
         {fixed ? <div className="utility-field"><span>Output format</span><strong>{imageFormats[format].label}</strong></div>
           : <div className="utility-field"><span>Output format</span><FieldSelect label="Output format" value={format} options={activeOptions} disabled={busy}
               onChange={(next) => { setFormat(next); clearResults(); }} /></div>}
-        {mode === 'convert' && format !== 'ico' && <label className="utility-check"><input type="checkbox" checked={limitSize} disabled={busy}
-          onChange={(event) => { setLimitSize(event.target.checked); clearResults(); }} /> Resize output</label>}
+        {mode === 'convert' && format !== 'ico' && <CheckField label="Resize output" checked={limitSize} disabled={busy}
+          onChange={(next) => { setLimitSize(next); clearResults(); }} />}
         {format === 'ico' && <div className="utility-field"><span>Icon size</span><FieldSelect label="Icon size" value={iconSize} options={iconOptions} disabled={busy}
           onChange={(next) => { setIconSize(next); clearResults(); }} /></div>}
-        {useEdge && <label className="utility-field">Longest edge (px)
-          <input className="app-text-input" type="number" min="32" max="8192" value={edge} disabled={busy} aria-invalid={!validEdge}
-            onChange={(event) => { setEdge(event.target.value); clearResults(); }} />
-        </label>}
+        {useEdge && <div className="utility-field">
+          <NumberBox label="Longest edge" suffix="px" width={110} min={32} max={8192} value={Number(edge) || 32} disabled={busy}
+            onChange={(v) => { setEdge(String(Math.round(v))); clearResults(); }} />
+        </div>}
         {(format === 'jpeg' || format === 'webp') && <RangeField label="Quality" min={30} max={100} value={quality} suffix="%" disabled={busy}
           onChange={(next) => { setQuality(next); clearResults(); }} />}
-        {(format === 'jpeg' || format === 'bmp') && <label className="utility-field">Transparency background
-          <input type="color" value={background} disabled={busy} onChange={(event) => { setBackground(event.target.value); clearResults(); }} />
-        </label>}
+        {(format === 'jpeg' || format === 'bmp') && <div className="utility-field">
+          <ColorField label="Transparency background" value={background} onChange={(c) => { setBackground(c); clearResults(); }} />
+        </div>}
       </div>
       {useEdge && !validEdge && <p role="alert" className="app-field-error">Enter a whole number from 32 to 8,192.</p>}
       {jobs.length > 0 && <ul className="utility-results" aria-label="Selected images">{jobs.map(({ id, file, preview }) => {

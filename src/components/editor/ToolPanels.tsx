@@ -145,9 +145,11 @@ const MASK_KINDS: { kind: MaskKind; label: string; icon: IconName }[] = [
   { kind: 'all', label: 'Whole image', icon: 'frame' },
 ];
 const SMART_KINDS: { kind: MaskKind; label: string; icon: IconName }[] = [
-  { kind: 'subject', label: 'Subject', icon: 'subject' },
+  { kind: 'subject', label: 'AI subject', icon: 'subject' },
   { kind: 'sky', label: 'Sky', icon: 'sky' },
-  { kind: 'background', label: 'Background', icon: 'inverse' },
+  { kind: 'background', label: 'AI background', icon: 'inverse' },
+  { kind: 'near', label: 'AI foreground', icon: 'lens' },
+  { kind: 'far', label: 'AI distance', icon: 'mountains' },
 ];
 
 /** Finds the subject or sky in the original photo and stores it as mask coverage. */
@@ -171,6 +173,19 @@ async function smartRaster(kind: MaskKind): Promise<Mask['raster'] | null> {
   const classic = () => selectSubject(img, { quality: usePro.getState().status === 'pro' ? 'high' : 'basic' });
   let found;
   if (kind === 'sky') found = selectSky(img);
+  else if (kind === 'near' || kind === 'far') {
+    // depth from the on-device AI model; near = 1
+    const { estimateDepth } = await import('@/lib/ai/models');
+    const { otsu } = await import('@/lib/vision');
+    const depth = await estimateDepth(img);
+    const t = otsu(depth.data);
+    const data = new Float32Array(depth.data.length);
+    for (let i = 0; i < data.length; i++) {
+      const v = Math.max(0, Math.min(1, (depth.data[i] - (t - 0.06)) / 0.12));
+      data[i] = kind === 'near' ? v : 1 - v;
+    }
+    found = { data, width: depth.width, height: depth.height };
+  }
   else {
     // the on-device cutout model unless it was switched off; it downloads on first use
     const { modelEnabled, segmentForeground } = await import('@/lib/segment');
@@ -209,7 +224,7 @@ export function MaskPanel() {
   const add = async (kind: MaskKind) => {
     if (masks.length >= MAX_MASKS) return;
     let raster: Mask['raster'] | null = null;
-    if (kind === 'subject' || kind === 'sky' || kind === 'background') {
+    if (kind === 'subject' || kind === 'sky' || kind === 'background' || kind === 'near' || kind === 'far') {
       setFinding(kind);
       await new Promise((r) => setTimeout(r, 30));
       try { raster = await smartRaster(kind); } finally { setFinding(null); }

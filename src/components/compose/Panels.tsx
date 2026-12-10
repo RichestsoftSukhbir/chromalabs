@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Folder, FolderPlus, Ungroup } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
-import { addAdjustment, addMask, createGroup, deleteGroup, groupLayer, ungroup, updateGroup, deleteLayer, deleteMask, duplicateLayer, invertMask, moveLayer, newLayer, selectLayerPixels, setActive, toggleClip, updateLayer } from '@/lib/compose/actions';
+import { addAdjustment, addMask, createGroup, deleteGroup, toggleMaskLink, updateSmartFilter, placeLayer, groupLayer, ungroup, updateGroup, deleteLayer, deleteMask, duplicateLayer, invertMask, newLayer, selectLayerPixels, setActive, toggleClip, updateLayer } from '@/lib/compose/actions';
 import { ADJUSTMENTS, curveLut, defaultAdjustment, labelOf, type Adjustment } from '@/lib/compose/adjust';
 import { BLEND_MODES, activeLayer, ctx2d, isRaster, renderShape, renderText, replaceLayer, type BlendMode, type Doc, type Layer, type LayerGroup, type ShapeLayer, type TextLayer } from '@/lib/compose/doc';
 import { drawChecker } from '@/lib/compose/render';
@@ -59,34 +59,65 @@ export function LayersPanel() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const adjMenu = useComposeUI((s) => s.menu?.kind === 'adjustments');
   const [dragId, setDragId] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [drop, setDrop] = useState<{ key: string; pos?: 'above' | 'below' | 'into' } | null>(null);
+  const dragging = useRef<{ id: string; x: number; y: number; moving: boolean } | null>(null);
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
   const live = useLive('Layer opacity');
   if (!doc) return null;
   const active = activeLayer(doc);
   const list = [...doc.layers].reverse();
-  function clearDrag() { setDragId(null); setDropTarget(null); }
-  function acceptDrop(event: DragEvent<HTMLElement>, target: string) {
-    if (!event.dataTransfer.types.includes('application/x-chromalab-layer')) return;
-    event.preventDefault(); event.stopPropagation();
-    event.dataTransfer.dropEffect = 'move';
-    setDropTarget(target);
+  /** What is under the pointer while a layer is dragged: a row half, a group, or a footer button. */
+  function dropAt(x: number, y: number): { key: string; pos?: 'above' | 'below' | 'into' } | null {
+    const el = document.elementFromPoint(x, y);
+    const zone = el?.closest<HTMLElement>('[data-layer-zone]');
+    if (zone) return { key: zone.dataset.layerZone! };
+    const head = el?.closest<HTMLElement>('[data-group-head]');
+    if (head) return { key: head.dataset.groupHead!, pos: 'into' };
+    const row = el?.closest<HTMLElement>('[data-layer-row]');
+    if (!row) return null;
+    const r = row.getBoundingClientRect();
+    return { key: row.dataset.layerRow!, pos: y < r.top + r.height / 2 ? 'above' : 'below' };
   }
-  function finishDrop(event: DragEvent<HTMLElement>, action: (id: string) => void) {
-    const id = event.dataTransfer.getData('application/x-chromalab-layer');
-    if (!id || !S().doc?.layers.some((l) => l.id === id)) return;
-    event.preventDefault(); event.stopPropagation();
-    clearDrag();
-    action(id);
+  /** Drag a layer row by pointer: a line shows where it will land. A press without movement stays a click. */
+  function startDrag(e: React.PointerEvent<HTMLElement>, id: string) {
+    if (e.button !== 0 || (e.target as Element).closest('input, .cx-eye, .cx-mask-link')) return;
+    dragging.current = { id, x: e.clientX, y: e.clientY, moving: false };
+    const move = (ev: PointerEvent) => {
+      const dr = dragging.current;
+      if (!dr) return;
+      if (!dr.moving && Math.hypot(ev.clientX - dr.x, ev.clientY - dr.y) < 5) return;
+      if (!dr.moving) { dr.moving = true; setDragId(dr.id); document.body.style.cursor = 'grabbing'; }
+      ev.preventDefault();
+      const t = dropAt(ev.clientX, ev.clientY);
+      setDrop((prev) => (prev?.key === t?.key && prev?.pos === t?.pos ? prev : t));
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      const dr = dragging.current;
+      dragging.current = null;
+      document.body.style.removeProperty('cursor');
+      setDragId(null); setDrop(null);
+      if (!dr?.moving || ev.type === 'pointercancel') return;
+      // swallow the click that follows the drag
+      window.addEventListener('click', (c) => { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true });
+      const t = dropAt(ev.clientX, ev.clientY);
+      if (!t || t.key === dr.id) return;
+      if (t.key === 'trash') deleteLayer(dr.id);
+      else if (t.key === 'new-group') createGroup(dr.id);
+      else if (t.pos === 'into') { groupLayer(dr.id, t.key); setClosedGroups((prev) => prev.filter((g) => g !== t.key)); }
+      else placeLayer(dr.id, t.key, t.pos!);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }
   function groupRow(group: LayerGroup) {
     const open = !closedGroups.includes(group.id);
     return <li key={group.id} role="group" aria-label={group.name} className="cx-layer-group">
-      <div className="cx-group-head" data-drop={dropTarget === group.id || undefined}
-        onContextMenu={(event) => { event.preventDefault(); useComposeUI.getState().setMenu({ kind: 'group', id: group.id, x: event.clientX, y: event.clientY, doc: null }); }}
-        onDragOver={(event) => acceptDrop(event, group.id)} onDrop={(event) => finishDrop(event, (id) => {
-          groupLayer(id, group.id); setClosedGroups((prev) => prev.filter((item) => item !== group.id));
-        })}>
+      <div className="cx-group-head" data-group-head={group.id} data-drop={drop?.key === group.id ? 'into' : undefined}
+        onContextMenu={(event) => { event.preventDefault(); useComposeUI.getState().setMenu({ kind: 'layerGroup', id: group.id, x: event.clientX, y: event.clientY, doc: null }); }}>
         <button className="cx-eye" type="button" aria-label={`${group.visible ? 'Hide' : 'Show'} ${group.name}`}
           onClick={() => updateGroup(group.id, { visible: !group.visible })}><Icon name={group.visible ? 'eye' : 'eyeSlash'} size={14} /></button>
         <button type="button" className="cx-group-open" aria-expanded={open} title={open ? 'Collapse group' : 'Expand group'}
@@ -106,17 +137,11 @@ export function LayersPanel() {
   function layerRow(l: Layer) {
           const isActive = l.id === doc!.activeId;
           return (
-            <li key={l.id} role="option" aria-selected={isActive} className={`cx-layer ${isActive ? 'is-active' : ''} ${l.clip ? 'is-clipped' : ''}`}
-              data-child={!!l.groupId || undefined} data-drop={dropTarget === l.id || undefined}
-              draggable onDragStart={(event) => {
-                event.dataTransfer.setData('application/x-chromalab-layer', l.id);
-                event.dataTransfer.effectAllowed = 'move';
-                setDragId(l.id);
-              }} onDragEnd={clearDrag}
-              onDragOver={(event) => acceptDrop(event, l.id)}
-              onDrop={(event) => finishDrop(event, (id) => {
-                if (id !== l.id) moveLayer(id, doc!.layers.findIndex((x) => x.id === l.id), l.groupId ?? null);
-              })}
+            <Fragment key={l.id}>
+            <li role="option" aria-selected={isActive} className={`cx-layer ${isActive ? 'is-active' : ''} ${l.clip ? 'is-clipped' : ''}`}
+              data-child={!!l.groupId || undefined} data-layer-row={l.id} data-drop={drop?.key === l.id ? drop.pos : undefined}
+              data-dragging={dragId === l.id || undefined}
+              onPointerDown={(e) => startDrag(e, l.id)}
               onClick={() => setActive(l.id)}
               onContextMenu={(e) => { e.preventDefault(); setActive(l.id); useComposeUI.getState().setMenu({ kind: 'layer', id: l.id, x: e.clientX, y: e.clientY, doc: null }); }}>
               <button type="button" className="cx-eye" aria-label={l.visible ? `Hide ${l.name}` : `Show ${l.name}`} aria-pressed={l.visible}
@@ -126,8 +151,15 @@ export function LayersPanel() {
               {l.clip && <Icon name="clip" size={12} className="cx-clip-mark" />}
               <button type="button" className={`cx-thumb-btn ${isActive && !maskEdit ? 'is-target' : ''}`} aria-label={`Edit ${l.name} pixels. Ctrl-click to select its pixels.`}
                 onClick={(e) => { e.stopPropagation(); if (e.ctrlKey || e.metaKey) { selectLayerPixels(l.id); return; } setActive(l.id); S().setMaskEdit(false); }}>
+                {l.kind === 'pixel' && l.smart && <span className="cx-smart-badge" title="Smart object: transforms and filters never lose quality" aria-hidden="true"><Icon name="stack" size={9} /></span>}
                 {isRaster(l) ? <Thumb source={l.canvas} /> : <span className="cx-adj-thumb"><Icon name={(ADJUSTMENTS.find((a) => a.kind === l.adjust.kind)?.icon ?? 'adjustLayer') as IconName} size={16} /></span>}
               </button>
+              {l.mask && <button type="button" className="cx-mask-link" aria-pressed={l.mask.linked !== false}
+                aria-label={l.mask.linked === false ? `Link ${l.name} and its mask` : `Unlink ${l.name} from its mask`}
+                title={l.mask.linked === false ? 'Mask unlinked: moves on its own. Click to link' : 'Mask linked: moves with the layer. Click to unlink'}
+                onClick={(e) => { e.stopPropagation(); toggleMaskLink(l.id); }}>
+                <Icon name="link" size={11} />
+              </button>}
               {l.mask && (
                 <button type="button" className={`cx-thumb-btn ${isActive && (maskEdit || l.kind === 'adjust') ? 'is-target' : ''} ${l.mask.enabled ? '' : 'is-off'}`} aria-label={`Edit ${l.name} mask`}
                   onClick={(e) => { e.stopPropagation(); setActive(l.id); S().setMaskEdit(true); }}>
@@ -147,6 +179,19 @@ export function LayersPanel() {
                 {l.locked && <Icon name="lock" size={12} />}
               </span>
             </li>
+            {l.kind === 'pixel' && !!l.smart?.filters.length && <li role="none" className="cx-smart-filters" data-child={!!l.groupId || undefined}>
+              <span className="cx-smart-title muted">Smart filters</span>
+              <ul role="none">
+                {[...l.smart.filters].reverse().map((f) => <li key={f.id} className="cx-smart-filter">
+                  <button type="button" className="cx-eye" aria-pressed={f.visible} aria-label={`${f.visible ? 'Hide' : 'Show'} ${f.label}`}
+                    onClick={() => updateSmartFilter(l.id, f.id, { visible: !f.visible })}><Icon name={f.visible ? 'eye' : 'eyeSlash'} size={13} /></button>
+                  <span className={f.visible ? '' : 'muted'}>{f.label}</span>
+                  <button type="button" className="cx-eye" aria-label={`Delete ${f.label}`} title="Delete smart filter"
+                    onClick={() => updateSmartFilter(l.id, f.id, { remove: true })}><Icon name="trash" size={13} /></button>
+                </li>)}
+              </ul>
+            </li>}
+            </Fragment>
           );
   }
   return (
@@ -185,12 +230,9 @@ export function LayersPanel() {
         <button type="button" className="icon-btn" aria-label="Duplicate layer" title="Duplicate layer (Ctrl J)" disabled={!active} onClick={duplicateLayer}><Icon name="duplicate" size={16} /></button>
         <button type="button" className="icon-btn" aria-label="New layer" title="New layer (Ctrl Shift N)" onClick={newLayer}><Icon name="newLayer" size={16} /></button>
         <button type="button" className="icon-btn" aria-label="New layer group" title="New group, or drop a layer here to group it"
-          data-drop={dropTarget === 'group' || undefined} onClick={() => createGroup()}
-          onDragOver={(event) => acceptDrop(event, 'group')} onDrop={(event) => finishDrop(event, createGroup)}><FolderPlus size={16} aria-hidden="true" /></button>
+          data-layer-zone="new-group" data-drop={drop?.key === 'new-group' ? 'into' : undefined} onClick={() => createGroup()}><FolderPlus size={16} aria-hidden="true" /></button>
         <button type="button" className="icon-btn" aria-label="Delete layer" title="Delete the selected or dropped layer"
-          data-drop={dropTarget === 'trash' || undefined} disabled={(!active && !dragId) || doc.layers.length < 2} onClick={() => deleteLayer()}
-          onDragOver={(event) => acceptDrop(event, 'trash')}
-          onDrop={(event) => finishDrop(event, deleteLayer)}><Icon name="trash" size={16} /></button>
+          data-layer-zone="trash" data-drop={drop?.key === 'trash' ? 'into' : undefined} disabled={(!active && !dragId) || doc.layers.length < 2} onClick={() => deleteLayer()}><Icon name="trash" size={16} /></button>
       </div>
     </section>
   );

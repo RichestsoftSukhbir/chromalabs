@@ -1,0 +1,59 @@
+/* Site footer: a lit stage with the wordmark rising out of the light. */
+.sf {
+  position: relative; margin-top: 120px; overflow: hidden; isolation: isolate;
+  background: #08080a; border-top: 1px solid rgb(255 255 255 / .07); color: var(--text);
+}
+.sf-grid {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+  background-image: linear-gradient(rgb(255 255 255 / .035) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .035) 1px, transparent 1px);
+  background-size: 64px 64px; mask-image: radial-gradient(80% 70% at 50% 100%, #000, transparent);
+}
+.sf-inner { display: grid; gap: 56px; padding-block: 80px 24px; }
+.sf-top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 28px; }
+.sf-kicker { margin: 0 0 14px; font: 500 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.sf-title { margin: 0; max-width: 640px; font-size: clamp(34px, 5vw, 64px); line-height: .98; font-weight: 600; letter-spacing: -.05em; }
+.sf-cta {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 28px; border-radius: 999px;
+  background: #f4f6f8; color: #0b0c0e; font-weight: 500; font-size: 16px;
+  box-shadow: 0 16px 60px -12px rgb(255 120 80 / .55); transition: box-shadow .3s, translate .3s;
+}
+.sf-cta:hover { translate: 0 -2px; box-shadow: 0 0 0 6px rgb(255 140 90 / .14), 0 20px 70px -10px rgb(255 120 80 / .75); }
+.sf-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; padding-top: 40px; border-top: 1px solid rgb(255 255 255 / .07); }
+.sf-cols h3 { margin: 0 0 14px; font: 500 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
+.sf-cols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.sf-cols a { position: relative; color: var(--text-2); font-size: 15px; transition: color .2s; }
+.sf-cols a::after { content: ''; position: absolute; left: 0; right: 0; bottom: -3px; height: 1px; background: currentColor; scale: 0 1; transform-origin: left; transition: scale .3s; }
+.sf-cols a:hover { color: var(--text); }
+.sf-cols a:hover::after { scale: 1 1; }
+.sf-small { margin: 0; color: var(--text-3); font-size: 13px; }
+
+.sf-word { --wx: 50%; --wy: 100%; position: relative; height: clamp(90px, 17vw, 300px); margin-top: 10px; overflow: hidden; }
+/* a soft light that follows the pointer across the wordmark */
+.sf-word::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: overlay;
+  background: radial-gradient(320px circle at var(--wx) var(--wy), rgb(255 255 255 / .9), transparent 70%); }
+.sf-light {
+  position: absolute; left: 50%; bottom: -60%; width: 120%; height: 150%; translate: -50% 0; z-index: -1; filter: blur(60px);
+  background: radial-gradient(50% 50% at 50% 70%, #ff3d1f 0%, #ff7a2e 22%, #c2185b 45%, #5b2bd6 65%, transparent 80%);
+  opacity: .85; animation: sf-breathe 7s ease-in-out infinite alternate;
+}
+@keyframes sf-breathe { from { opacity: .65; scale: .95; } to { opacity: .95; scale: 1.06; } }
+.sf-letters {
+  position: absolute; left: 50%; bottom: -.17em; translate: -50% 0; display: flex; white-space: nowrap;
+  font-size: clamp(80px, 17.5vw, 300px); line-height: 1; font-weight: 700; letter-spacing: -.065em;
+}
+.sf-letters span {
+  display: inline-block; translate: 0 60%; opacity: 0;
+  background: linear-gradient(180deg, rgb(255 255 255 / .95), rgb(255 255 255 / .16));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  transition: translate 1s cubic-bezier(.16, 1, .3, 1), opacity 1s;
+}
+.sf[data-in] .sf-letters span { translate: 0 0; opacity: 1; }
+
+@media (max-width: 760px) {
+  .sf-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sf-inner { padding-block: 60px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-light { animation: none; }
+  .sf-letters span { translate: 0; opacity: 1; transition: none; }
+}

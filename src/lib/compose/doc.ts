@@ -27,7 +27,8 @@ export type BlendMode = typeof BLEND_MODES[number][0];
 export const compositeOp = (mode: BlendMode): GlobalCompositeOperation =>
   (BLEND_MODES.find(([id]) => id === mode)?.[2] ?? 'source-over') as GlobalCompositeOperation;
 
-export type LayerMask = { canvas: HTMLCanvasElement; x: number; y: number; enabled: boolean };
+/** `linked: false` lets the layer and its mask move independently (Photoshop's chain icon). */
+export type LayerMask = { canvas: HTMLCanvasElement; x: number; y: number; enabled: boolean; linked?: boolean };
 export type Styles = {
   shadow?: { color: string; opacity: number; angle: number; distance: number; size: number };
   stroke?: { color: string; size: number; opacity: number };
@@ -56,7 +57,15 @@ type Base = {
   mask: LayerMask | null; styles: Styles;
   groupId?: string;
 };
-export type PixelLayer = Base & { kind: 'pixel'; canvas: HTMLCanvasElement; x: number; y: number; fill?: FillSettings };
+/** A filter kept on a smart object, re-applied whenever the object renders. */
+export type SmartFilter = { id: string; filter: string; label: string; values: Record<string, number>; visible: boolean };
+/**
+ * Smart object: the untouched original pixels plus how they are placed (a 2D matrix from
+ * source pixels to document pixels) and the filters on top. The layer's canvas is always
+ * re-rendered from these, so scaling and rotating never lose quality.
+ */
+export type Smart = { source: HTMLCanvasElement; m: [number, number, number, number, number, number]; filters: SmartFilter[] };
+export type PixelLayer = Base & { kind: 'pixel'; canvas: HTMLCanvasElement; x: number; y: number; fill?: FillSettings; smart?: Smart };
 export type TextLayer = Base & { kind: 'text'; canvas: HTMLCanvasElement; x: number; y: number; text: TextProps };
 export type ShapeLayer = Base & { kind: 'shape'; canvas: HTMLCanvasElement; x: number; y: number; shape: ShapeProps };
 export type AdjustLayer = Base & { kind: 'adjust'; adjust: Adjustment };
@@ -249,7 +258,7 @@ export function coverDoc(d: Doc, l: PixelLayer): PixelLayer {
 
 /** Converts text and shape layers to pixels so pixel tools can edit them. */
 export function rasterize(l: RasterLayer): PixelLayer {
-  if (l.kind === 'pixel') return l.fill ? { ...l, fill: undefined } : l;
+  if (l.kind === 'pixel') return l.fill || l.smart ? { ...l, fill: undefined, smart: undefined } : l;
   const rest: Record<string, unknown> = { ...l };
   delete rest.text; delete rest.shape;
   return { ...rest, kind: 'pixel', canvas: cloneCanvas(l.canvas) } as PixelLayer;

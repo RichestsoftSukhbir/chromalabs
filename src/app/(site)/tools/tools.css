@@ -43,9 +43,50 @@
 .utility-format-menu a:hover, .utility-related a:hover { text-decoration: underline; }
 .utility-workspace { display: grid; gap: 13px; }
 .utility-workspace > p:empty { display: none; }
-.utility-dropzone { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 207px; padding: 24px 15px; border: 1px dashed var(--line-strong); background: var(--canvas); text-align: center; }
-.utility-dropzone[data-over] { border-color: var(--accent); background: var(--raised); }
-.utility-dropzone > svg { color: var(--accent); }
+.utility-dropzone {
+  --spin: 0deg;
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 207px; padding: 24px 15px;
+  border: 1px dashed var(--line-strong); border-radius: 16px; background: var(--canvas); text-align: center; isolation: isolate;
+  transition: border-color .3s, background-color .3s, transform .3s;
+}
+/* a color-wheel rim that spins up on hover and while a file is dragged over */
+.utility-dropzone::before {
+  content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; padding: 1px; opacity: 0; transition: opacity .35s;
+  background: conic-gradient(from var(--spin), #ff5f6d, #ffb347, #5fe3a1, #4fb3ff, #a77bff, #ff5f6d);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: drop-spin 4s linear infinite;
+}
+.utility-dropzone::after {
+  content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit; opacity: 0; transition: opacity .35s;
+  background: radial-gradient(60% 80% at 50% 0%, rgb(120 170 255 / .14), transparent 70%);
+}
+.utility-dropzone:hover::before, .utility-dropzone[data-over]::before { opacity: 1; }
+.utility-dropzone:hover::after, .utility-dropzone[data-over]::after { opacity: 1; }
+.utility-dropzone:hover, .utility-dropzone[data-over] { border-color: transparent; }
+.utility-dropzone[data-over] { background: var(--raised); transform: scale(1.01); }
+.utility-dropzone[data-dropped] { animation: drop-land .7s cubic-bezier(.16, 1, .3, 1); }
+.drop-orbit { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; color: var(--accent); background: rgb(157 196 241 / .08); animation: drop-float 3.2s ease-in-out infinite; }
+.drop-orbit::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid rgb(157 196 241 / .25); animation: drop-pulse 2.4s ease-out infinite; }
+.utility-dropzone[data-over] .drop-orbit { animation: drop-bounce .6s ease-in-out infinite alternate; }
+@property --spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes drop-spin { to { --spin: 360deg; } }
+@keyframes drop-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+@keyframes drop-bounce { to { translate: 0 -10px; scale: 1.08; } }
+@keyframes drop-pulse { from { opacity: .9; scale: .9; } to { opacity: 0; scale: 1.5; } }
+@keyframes drop-land { 0% { transform: scale(.97); box-shadow: 0 0 0 0 rgb(157 196 241 / .5); } 100% { transform: scale(1); box-shadow: 0 0 0 26px rgb(157 196 241 / 0); } }
+/* any tool at work shows a moving light along its top edge */
+.utility-workspace { position: relative; }
+.utility-workspace[aria-busy='true']::before {
+  content: ''; position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #4fb3ff, #a77bff, #ff5f6d, transparent); background-size: 50% 100%; background-repeat: no-repeat;
+  animation: busy-sweep 1.2s ease-in-out infinite;
+}
+@keyframes busy-sweep { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+.ai-status svg { animation: ai-twinkle 1.4s ease-in-out infinite; }
+@keyframes ai-twinkle { 50% { opacity: .35; rotate: 20deg; scale: .85; } }
+@media (prefers-reduced-motion: reduce) {
+  .utility-dropzone::before, .drop-orbit, .drop-orbit::before, .utility-workspace[aria-busy='true']::before, .ai-status svg { animation: none; }
+}
 .utility-dropzone > p { font-size: 20px; font-weight: 600; }
 .utility-dropzone > span { color: var(--text-2); font-size: 13px; }
 .utility-dropzone button { margin-top: 7px; }
@@ -179,3 +220,22 @@
 .exposure-preview img { display: block; max-width: 100%; width: 100%; max-height: 315px; object-fit: contain; }
 .app-modal:has(.utility-image-comparison) { width: min(920px, calc(100% - 24px)); }
 .utility-image-comparison img { background-color: #262a30; background-image: conic-gradient(#343b44 25%, transparent 0 50%, #343b44 0 75%, transparent 0); background-size: 20px 20px; }
+
+/* AI tools */
+.ai-tool { display: grid; gap: 14px; }
+.ai-sample { justify-self: center; background: none; border: 0; }
+.ai-status { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 14px; }
+.ai-status svg { color: var(--color-accent); }
+.ai-compare { position: relative; width: 100%; max-height: 72vh; margin-inline: auto; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); cursor: ew-resize; touch-action: none; user-select: none; }
+.ai-compare.is-checker { background: repeating-conic-gradient(#2a2b2e 0 25%, #1f2023 0 50%) 0 0 / 18px 18px; }
+.ai-compare-layer { position: absolute; inset: 0; }
+.ai-compare-before { clip-path: inset(0 calc(100% - var(--at)) 0 0); background: var(--canvas); }
+.ai-compare-img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ai-compare-tag { position: absolute; top: 10px; padding: 2px 8px; border-radius: 4px; background: #000b; color: #fff; font-size: 12px; pointer-events: none; }
+.ai-compare-tag.is-before { left: 10px; }
+.ai-compare-tag.is-after { right: 10px; }
+.ai-compare-handle { position: absolute; top: 0; bottom: 0; left: var(--at); width: 2px; translate: -1px 0; background: #fff; box-shadow: 0 0 0 1px #0006; }
+.ai-compare-handle::after { content: ''; position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; translate: -50% -50%; border: 2px solid #fff; border-radius: 50%; background: #000a; }
+.ai-compare-handle:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.ai-enhance-controls { align-items: center; }
+.ai-size-note { margin: 0; font-size: 12px; }

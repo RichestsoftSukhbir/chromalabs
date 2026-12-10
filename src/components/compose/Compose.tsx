@@ -11,15 +11,18 @@ import { useProStatus, type ProTool } from '@/lib/billing/use-pro';
 import { download, slug } from '@/lib/editor-actions';
 import { SCENES } from '@/lib/scenes';
 import * as A from '@/lib/compose/actions';
+import * as AI from '@/lib/compose/ai-actions';
 import { ADJUSTMENTS, FILTERS } from '@/lib/compose/adjust';
 import { activeLayer, isRaster } from '@/lib/compose/doc';
-import { OPEN_ACCEPT, RECENTS_EVENT, decodeToCanvas, deleteRecent, listRecents, loadRecent, openAsDoc, saveRecent, takePending, writePsdFile, type RecentMeta } from '@/lib/compose/files';
+import { OPEN_ACCEPT, RECENTS_EVENT, decodeToCanvas, deleteRecent, listRecents, loadRecent, openAsDoc, takePending, type RecentMeta } from '@/lib/compose/files';
 import { useCompose, useComposePrefs } from '@/lib/compose/store';
 import { useComposeUI } from '@/lib/compose/ui';
 import { ComposeDialogs } from './Dialogs';
 import { ContextMenu } from './ContextMenu';
 import { MenuBar, type MenuItem } from './MenuBar';
 import { Workspace } from './Workspace';
+import { CollabBar, JoinGate } from './CollabUI';
+import { closeDocument, saveNow, saveProjectFile, savePsd } from '@/lib/compose/save';
 import { modelChoice, modelEnabled, setModelChoice } from '@/lib/segment';
 import { panelIcons } from './MorePanels';
 import { isShown, panelGroups, panelNames, workspacePresets, type PanelGroup } from '@/lib/compose/workspace-layout';
@@ -51,26 +54,20 @@ async function openFiles(files: File[], asLayers = false) {
   } finally { S().setBusy(''); }
 }
 
-async function openSample(id: string) {
+export async function openSample(id: string) {
   const scene = SCENES.find((s) => s.id === id);
   if (!scene) return;
   S().setBusy('Opening…');
+  let blob: Blob | null = null;
   try {
-    const blob = await (await fetch(scene.src)).blob();
-    await openFiles([new File([blob], `${scene.name}.jpg`, { type: blob.type })]);
+    const r = await fetch(scene.src);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    blob = await r.blob();
+  } catch {
+    blob = null;
   } finally { S().setBusy(''); }
-}
-
-async function savePsd() {
-  const d = S().doc;
-  if (!d) return;
-  S().setBusy('Writing PSD…');
-  try {
-    const { blob, skipped } = await writePsdFile(d);
-    download(blob, `${slug(d.name)}.psd`);
-    toast(skipped ? `Saved. ${skipped} adjustment ${skipped === 1 ? 'layer has' : 'layers have'} no PSD equivalent and were left out.` : 'Saved as PSD');
-  } catch (e) { toast(e instanceof Error ? e.message : 'Could not write the PSD.'); }
-  finally { S().setBusy(''); }
+  if (!blob) { dlg({ id: 'sampleFailed', sample: id, name: scene.name }); return; }
+  await openFiles([new File([blob], `${scene.name}.jpg`, { type: blob.type })]);
 }
 
 async function quickExport() {
@@ -83,15 +80,8 @@ async function quickExport() {
   finally { S().setBusy(''); }
 }
 
-async function saveNow(quiet = false) {
-  const d = S().doc;
-  if (!d) return;
-  try { await saveRecent(d); if (!quiet) toast('Saved to recent documents on this device'); }
-  catch { if (!quiet) toast('Could not save. The browser storage may be full.'); }
-}
-
 /** Sends the flattened image to the Develop module as a new library photo. */
-async function sendToDevelop(go: (href: string) => void) {
+export async function sendToDevelop(go: (href: string) => void) {
   const d = S().doc;
   if (!d) return;
   const { flatten } = await import('@/lib/compose/render');
@@ -130,8 +120,9 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
       { label: 'Open recent', disabled: !recents.length, items: recents.slice(0, 12).map((r) => ({ label: r.name, action: () => void loadRecent(r.id).then((d) => d && S().open(d)) })) },
       { label: 'Place image…', shortcut: 'Ctrl Shift P', disabled: no, action: () => document.getElementById('cx-place')?.click() },
       { sep: true },
-      { label: 'Close', shortcut: 'Ctrl W', disabled: no, action: () => { void saveNow(true); S().close(); } },
+      { label: 'Close', shortcut: 'Ctrl W', disabled: no, action: () => void closeDocument() },
       { label: 'Save', shortcut: 'Ctrl S', disabled: no, action: () => void saveNow() },
+      { label: 'Save project file (.chromalab)', disabled: no, action: () => void saveProjectFile() },
       { label: 'Save as PSD…', shortcut: 'Ctrl Shift S', disabled: no, action: () => void savePsd() },
       { label: 'Export', disabled: no, items: [
         { label: 'Quick export as PNG', shortcut: "Shift Ctrl '", action: () => void quickExport() },
@@ -139,7 +130,7 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
         { label: 'Layers to files…', action: () => dlg({ id: 'exportLayers' }) },
       ] },
       { sep: true },
-      { label: 'Edit in Develop', disabled: no, action: () => void sendToDevelop((href) => router.push(href)) },
+      { label: 'Open flattened copy in Develop…', disabled: no, action: () => dlg({ id: 'sendDevelop' }) },
     ] },
     { label: 'Edit', items: [
       { label: past ? `Undo ${S().label}` : 'Undo', shortcut: 'Ctrl Z', disabled: !past, action: () => S().undo() },
@@ -154,6 +145,7 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
       { sep: true },
       { label: 'Fill…', shortcut: 'Shift F5', disabled: no || !raster, action: () => dlg({ id: 'fill' }) },
       { label: 'Stroke…', disabled: !sel, action: () => dlg({ id: 'stroke' }) },
+      { label: 'AI remove', pro: true, disabled: !sel, action: pro('remove', () => AI.aiRemove()) },
       { label: 'Content-aware fill', pro: true, disabled: !sel, action: pro('contentAware', () => A.contentAwareSelection()) },
       { sep: true },
       { label: 'Free transform', shortcut: 'Ctrl T', disabled: no || !raster, action: startTransform },
@@ -186,6 +178,7 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
       ] },
       { label: 'Crop to selection', disabled: !sel, action: A.cropToSelection },
       { label: 'Trim transparent pixels', disabled: no, action: A.trim },
+      { label: 'AI crop to subject', disabled: no, action: () => void AI.aiCropToSubject() },
       { sep: true },
       { label: 'Match color…', pro: true, disabled: no || !raster, action: pro('matchColor', () => dlg({ id: 'matchColor' })) },
       { label: 'Super zoom 2×', pro: true, disabled: no, action: pro('superZoom', () => A.superZoom(2)) },
@@ -216,7 +209,13 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
         { label: 'Outer glow…', action: () => dlg({ id: 'layerStyle', tab: 'glow' }) },
         { label: 'Clear layer style', disabled: !l || !Object.keys(l.styles).length, action: () => l && A.updateLayer(l.id, { styles: {} }, 'Clear layer style') },
       ] },
-      { label: 'Rasterize', disabled: !l || l.kind === 'pixel' || l.kind === 'adjust', action: A.rasterizeLayer },
+      { label: 'Smart objects', disabled: !l || !raster, items: [
+        { label: 'Convert to smart object', disabled: !!(l?.kind === 'pixel' && l.smart), action: () => A.convertToSmartObject() },
+        { label: 'Replace contents…', disabled: !(l?.kind === 'pixel' && l.smart), action: () => document.getElementById('cx-replace-smart')?.click() },
+        { label: 'Reset transform', disabled: !(l?.kind === 'pixel' && l.smart), action: A.resetSmartTransform },
+        { label: 'Rasterize', disabled: !(l?.kind === 'pixel' && l.smart), action: A.rasterizeLayer },
+      ] },
+      { label: 'Rasterize', disabled: !l || (l.kind === 'pixel' && !l.smart) || l.kind === 'adjust', action: A.rasterizeLayer },
       { label: 'Arrange', disabled: !l, items: [
         { label: 'Bring to front', shortcut: 'Ctrl Shift ]', action: () => A.arrange('front') },
         { label: 'Bring forward', shortcut: 'Ctrl ]', action: () => A.arrange('forward') },
@@ -229,7 +228,9 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
       { label: 'Stamp visible', shortcut: 'Ctrl Alt Shift E', disabled: no, action: A.stampVisible },
       { label: 'Flatten image', disabled: no, action: A.flattenImage },
       { sep: true },
-      { label: 'Remove background', disabled: !raster, action: () => void A.removeBackground() },
+      { label: 'AI remove background', disabled: !raster, action: () => void A.removeBackground() },
+      { label: 'AI clean edges', disabled: !raster || !l?.mask, action: () => AI.aiCleanEdges() },
+      { label: 'AI background…', disabled: !raster, action: () => dlg({ id: 'aiBackground' }) },
       { label: 'Harmonize with layers below…', pro: true, disabled: !raster, action: pro('harmonize', () => dlg({ id: 'harmonize' })) },
     ] },
     { label: 'Select', items: [
@@ -238,7 +239,9 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
       { label: 'Reselect', shortcut: 'Ctrl Shift D', disabled: no, action: A.reselect },
       { label: 'Inverse', shortcut: 'Ctrl Shift I', disabled: no, action: A.inverse },
       { sep: true },
-      { label: 'Subject', disabled: no, action: () => void A.smartSelect('subject') },
+      { label: 'AI subject', disabled: no, action: () => void A.smartSelect('subject') },
+      { label: 'AI foreground (by depth)', disabled: no, action: () => void AI.aiSelectDepth('near') },
+      { label: 'AI background (by depth)', disabled: no, action: () => void AI.aiSelectDepth('far') },
       { label: 'Sky', disabled: no, action: () => void A.smartSelect('sky') },
       { label: 'Focus area', disabled: no, action: () => void A.smartSelect('focus') },
       { label: 'Skin tones', disabled: no, action: () => void A.smartSelect('skin') },
@@ -264,10 +267,34 @@ function useMenus(): { label: string; items: MenuItem[] }[] {
       ...filterGroups.map((g) => ({ label: g, disabled: no || !raster, items: FILTERS.filter((f) => f.group === g).map((f) => ({ label: f.params.length ? `${f.label}…` : f.label, action: () => (f.params.length ? dlg({ id: 'filter', filter: f.id }) : A.filterPixels(f.id, f.label, {})) })) }) as MenuItem),
       { sep: true },
       { label: 'Smart filters', disabled: no || !raster, items: [
-        { label: 'Depth blur…', pro: true, action: pro('depthBlur', () => dlg({ id: 'depthBlur' })) },
+        { label: 'AI lens blur…', pro: true, action: pro('depthBlur', () => dlg({ id: 'depthBlur' })) },
+        { label: 'AI fog…', pro: true, action: pro('aiFog', () => dlg({ id: 'aiFog' })) },
+        { label: 'AI relight…', pro: true, action: pro('aiRelight', () => dlg({ id: 'aiRelight' })) },
         { label: 'Skin smoothing…', pro: true, action: pro('skinSmooth', () => dlg({ id: 'skinSmooth' })) },
         { label: 'Denoise…', pro: true, action: pro('denoise', () => dlg({ id: 'denoise' })) },
         { label: 'Sky replacement…', pro: true, action: pro('skyReplace', () => dlg({ id: 'skyReplace' })) },
+      ] },
+    ] },
+    { label: 'AI', items: [
+      { label: 'AI object select', shortcut: 'W', icon: 'sparkleFree', disabled: no, action: () => S().setTool('ai-select') },
+      { label: 'AI select subject', disabled: no, action: () => void A.smartSelect('subject') },
+      { label: 'AI select foreground', disabled: no, action: () => void AI.aiSelectDepth('near') },
+      { label: 'AI select background', disabled: no, action: () => void AI.aiSelectDepth('far') },
+      { sep: true },
+      { label: 'AI remove background', disabled: !raster, action: () => void A.removeBackground() },
+      { label: 'AI clean edges', disabled: !raster || !l?.mask, action: () => AI.aiCleanEdges() },
+      { label: 'AI background…', disabled: !raster, action: () => dlg({ id: 'aiBackground' }) },
+      { label: 'AI remove selection', pro: true, disabled: !sel, action: pro('remove', () => AI.aiRemove()) },
+      { label: 'AI remove brush', shortcut: 'J', pro: true, disabled: no, action: () => S().setTool('remove') },
+      { sep: true },
+      { label: 'AI lens blur…', pro: true, disabled: no || !raster, action: pro('depthBlur', () => dlg({ id: 'depthBlur' })) },
+      { label: 'AI fog…', pro: true, disabled: no || !raster, action: pro('aiFog', () => dlg({ id: 'aiFog' })) },
+      { label: 'AI relight…', pro: true, disabled: no || !raster, action: pro('aiRelight', () => dlg({ id: 'aiRelight' })) },
+      { label: 'AI crop to subject', disabled: no, action: () => void AI.aiCropToSubject() },
+      { sep: true },
+      { label: 'AI model', items: [
+        { label: 'Accurate cutouts (runs on this device)', checked: modelEnabled(), action: () => setModelChoice('on') },
+        { label: 'Standard detector', checked: modelChoice() === 'off', action: () => setModelChoice('off') },
       ] },
     ] },
     { label: 'View', items: [
@@ -320,7 +347,7 @@ function useShortcuts() {
         if (k === 'y') return go(() => S().redo());
         if (k === 's') return go(() => (e.shiftKey ? savePsd() : saveNow()));
         if (k === 'w' && e.altKey && e.shiftKey) return go(() => dlg({ id: 'export' }));
-        if (k === 'w') return go(() => { void saveNow(true); S().close(); });
+        if (k === 'w') return go(() => void closeDocument());
         if (k === 'a') return go(A.selectAll);
         if (k === 'd' && e.shiftKey) return go(A.reselect);
         if (k === 'd') return go(A.deselect);
@@ -367,6 +394,10 @@ function useShortcuts() {
         if (S().tool === 'pen' && useComposeUI.getState().path) return go(() => useComposeUI.getState().setPath(null));
         return go(A.deleteKey);
       }
+      if (S().tool === 'remove' && useComposeUI.getState().removeMask && !e.metaKey && !e.ctrlKey) {
+        if (e.key === 'Enter') return go(pro('remove', AI.removePainted));
+        if (e.key === 'Escape') return go(() => useComposeUI.getState().setRemoveMask(null));
+      }
       if (e.key === 'Escape' && S().tool === 'pen' && useComposeUI.getState().path) return go(() => { const p = useComposeUI.getState().path!; if (!p.closed) useComposeUI.getState().setPath({ ...p }); S().setTool('move'); });
       if (e.key === 'F4') return go(() => useComposeUI.getState().toggleHidePanels());
       const panelKey = !mod && !e.shiftKey && !e.altKey && (Object.keys(PANEL_KEYS) as PanelGroup[]).find((id) => PANEL_KEYS[id] === e.key);
@@ -379,7 +410,7 @@ function useShortcuts() {
         if (!l || l.locked) return;
         const step = e.shiftKey ? 10 : 1;
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
-        return go(() => A.updateLayer(l.id, { ...(isRaster(l) ? { x: l.x + dx, y: l.y + dy } : {}), mask: l.mask ? { ...l.mask, x: l.mask.x + dx, y: l.mask.y + dy } : null }, 'Nudge'));
+        return go(() => A.updateLayer(l.id, A.moveOffsets(l, isRaster(l) ? l.x : 0, isRaster(l) ? l.y : 0, l.mask?.x ?? 0, l.mask?.y ?? 0, dx, dy, S().maskEdit), 'Nudge'));
       }
       if (!e.altKey && /^[a-z]$/.test(k) && toolByKey(k, e.shiftKey)) e.preventDefault();
     };
@@ -495,6 +526,7 @@ export function Compose() {
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }}
       onDrop={(e) => { e.preventDefault(); setDragging(false); void openFiles([...e.dataTransfer.files], !!S().doc); }}>
+      <JoinGate />
       <header className="cx-top">
         <Link className="brand" href="/" aria-label="ChromaLab home"><Image src="/brand/mark-64.png" width={22} height={22} alt="" priority /></Link>
         <MenuBar menus={menus} />
@@ -503,6 +535,7 @@ export function Compose() {
           <Link href="/editor?view=library" className="module hide-sm">Develop</Link>
           <span className="module is-active" aria-current="page">Compose</span>
         </nav>
+        <CollabBar />
         {doc && <button type="button" className="btn btn-primary btn-sm cx-export" onClick={() => dlg({ id: 'export' })}><Icon name="download" size={14} /><span className="hide-sm">Export</span></button>}
       </header>
       {doc ? <>
@@ -512,7 +545,7 @@ export function Compose() {
             <div className="cx-doctabs" role="tablist" aria-label="Open documents">
               <div className="cx-doctab" role="tab" aria-selected="true">
                 <span>{doc.name}</span><span className="mono muted">{Math.round(zoom * 100)}%</span>
-                <button type="button" className="icon-btn" aria-label={`Close ${doc.name}`} onClick={() => { void saveNow(true); S().close(); }}><Icon name="x" size={13} /></button>
+                <button type="button" className="icon-btn" aria-label={`Close ${doc.name}`} onClick={() => void closeDocument()}><Icon name="x" size={13} /></button>
               </div>
               <span className="cx-grow" />
               <button type="button" className="btn btn-quiet btn-sm cx-panels-toggle" aria-pressed={panels} onClick={() => useComposeUI.getState().setPanels(!panels)}><Icon name="layers" size={15} />Layers</button>
@@ -522,6 +555,9 @@ export function Compose() {
               {doc.selection && selectionTools.includes(tool) && <div className="cx-selection-actions" role="group" aria-label="Selection actions">
                 <button type="button" className="btn btn-secondary btn-sm" disabled={!activeLayer(doc) || !!activeLayer(doc)?.mask}
                   onClick={() => A.addMask('selection')}><Icon name="masks" size={14} />Create mask</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void pro('remove', () => void AI.aiRemove())()}><Icon name="dust" size={14} />AI Remove</button>
+                <button type="button" className="btn btn-quiet btn-sm" onClick={() => A.layerVia(false)}>Layer via copy</button>
+                <button type="button" className="btn btn-quiet btn-sm" onClick={A.cropToSelection}>Crop</button>
                 <button type="button" className="btn btn-quiet btn-sm" onClick={A.inverse}>Invert</button>
                 <button type="button" className="btn btn-quiet btn-sm" onClick={A.deselect}>Deselect</button>
               </div>}
@@ -538,6 +574,8 @@ export function Compose() {
         </Workspace>
       </> : <Home />}
       <input id="cx-open" type="file" accept={OPEN_ACCEPT} multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { void openFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
+      <input id="cx-replace-smart" type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true"
+        onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) A.replaceSmartContents(await decodeToCanvas(f)); }} />
       <input id="cx-place" type="file" accept={OPEN_ACCEPT} multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { void openFiles([...(e.target.files ?? [])], true); e.target.value = ''; }} />
       <ComposeDialogs />
       <ContextMenu />

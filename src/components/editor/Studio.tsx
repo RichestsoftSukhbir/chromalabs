@@ -147,8 +147,9 @@ function Topbar({ title, actions, guided, onOpen, onExport, onCopy, focusMode, o
         <nav className="modules" aria-label="Modules">
           <Link href="/editor?view=library" className="module" onClick={() => { void saveProjectNow(); }}><ChevronLeft size={15} className="mobile-back-icon" />Library</Link>
           <span className="module is-active" aria-current="page">Develop</span>
-          <button type="button" className="module hide-sm" disabled={!hasImage} title="Open this edit as a layered document"
-            onClick={async () => { await saveProjectNow(); if (await sendToCompose()) router.push('/compose'); }}>Compose</button>
+          <button type="button" className="module hide-sm" disabled={!hasImage}
+            title="Open a rendered copy in Compose. It becomes a single pixel layer; your RAW edit here stays unchanged and editable."
+            onClick={async () => { await saveProjectNow(); if (await sendToCompose()) { router.push('/compose'); toast('Opened a rendered copy in Compose. Your Develop edit is unchanged.'); } }}>Compose</button>
         </nav>
       )}
       <div className="doc">
